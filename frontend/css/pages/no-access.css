@@ -1,5 +1,6 @@
 .nb-wrap {
   position: relative;
+  display: flow-root;
   height: 420px;
 }
 

@@ -334,7 +334,28 @@
 }
 
 .history {
+  display: none;
   padding: 8px 24px 24px;
+}
+
+.history:target {
+  display: block;
+}
+
+.card:has(#history:target) .comments {
+  display: none;
+}
+
+.card:has(#history:target) .subtabs a.active {
+  color: var(--ink-2);
+  font-weight: 400;
+  border-bottom-color: transparent;
+}
+
+.card:has(#history:target) .subtabs a[href="#history"] {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom-color: var(--ink);
 }
 
 .history .h-item {

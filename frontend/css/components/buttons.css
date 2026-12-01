@@ -52,7 +52,7 @@
   height: 48px;
 }
 
-.btn.disabled, .btn[aria-disabled="true"] {
+.btn.disabled, .btn[aria-disabled="true"], body:has(:invalid) .btn.when-valid {
   background: #d5d8de;
   border-color: #d5d8de;
   color: #fff;

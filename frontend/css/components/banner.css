@@ -34,6 +34,12 @@
   color: #9b1c13;
 }
 
+.banner.orange {
+  background: #fff3e8;
+  border-color: #fbc8a0;
+  color: #c2410c;
+}
+
 .banner.blue {
   background: #eef3ff;
   border-color: #c5d4ff;

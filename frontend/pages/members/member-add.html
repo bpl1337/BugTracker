@@ -13,7 +13,7 @@
     <div class="modal-head"><h2>Добавление участника</h2><a class="close" href="members.html">×</a></div>
     <div class="modal-body">
       <div class="banner green u-mb-20 is-hidden" id="ma-banner"></div>
-      <div class="field" id="ma-field"><label>Почта участника<span class="req">*</span></label><input class="input" type="email" id="ma-email"><div class="err is-hidden" id="ma-err"></div></div>
+      <div class="field" id="ma-field"><label>Почта участника<span class="req">*</span></label><input class="input" type="email" id="ma-email" required><div class="err is-hidden" id="ma-err"></div></div>
       <div class="field u-mb-0"><label>Роль<span class="req">*</span></label>
         <div class="options">
           <div class="option" data-role="tester"><span class="radio"></span>Тестировщик</div>
@@ -21,7 +21,7 @@
         </div>
       </div>
     </div>
-    <div class="modal-foot"><a class="btn" id="ma-btn" href="member-add-success.html">Добавить</a></div>
+    <div class="modal-foot"><a class="btn when-valid" id="ma-btn" href="member-add-success.html">Добавить</a></div>
   </div>
 
 </body>

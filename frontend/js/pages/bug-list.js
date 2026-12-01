@@ -1,8 +1,10 @@
 class BugListPage {
   constructor() {
     this.chips = document.querySelectorAll('[data-filter]');
-    this.rows = document.querySelectorAll('#bug-rows tr[data-filters]');
     this.emptyRow = document.querySelector('#no-bugs');
+
+    this.renderRows();
+    this.rows = document.querySelectorAll('#bug-rows tr[data-filters]');
 
     this.chips.forEach((chip) => {
       chip.addEventListener('click', (e) => {
@@ -10,6 +12,60 @@ class BugListPage {
         this.selectChip(chip);
       });
     });
+  }
+
+  renderRows() {
+    bugs.forEach((bug) => {
+      const row = document.createElement('tr');
+      row.dataset.filters = this.getFilters(bug);
+
+      let code = bug.code;
+      let title = bug.title;
+      if (bug.page) {
+        row.classList.add('clickable');
+        code = `<a class="rowlink" href="${bug.page}">${bug.code}</a>`;
+        title = `<a class="rowlink" href="${bug.page}">${bug.title}</a>`;
+      }
+
+      let deadline = `<td>${bug.deadline}</td>`;
+      if (bug.overdue) {
+        row.classList.add('overdue');
+        deadline = `<td class="overdue-text">${bug.deadline} · просрочен</td>`;
+      }
+
+      const status = statuses[bug.status];
+
+      row.innerHTML = `
+        <td class="code">${code}</td>
+        <td>${title}</td>
+        <td><span class="prio ${bug.priority.toLowerCase()}">${bug.priority}</span></td>
+        <td><span class="badge ${status.css}">${status.name}</span></td>
+        <td>${bug.assignee || '—'}</td>
+        ${deadline}
+      `;
+
+      this.emptyRow.before(row);
+    });
+  }
+
+  getFilters(bug) {
+    let filters = 'All';
+    if (bug.assignee === currentUser) {
+      filters += ' Mine';
+    }
+    if (bug.assignee === null) {
+      filters += ' Free';
+    }
+    if (bug.status === 'New') {
+      filters += ' NeedsTriage';
+    }
+    if (bug.status === 'Review') {
+      filters += ' AwaitingReview';
+    }
+    if (bug.overdue) {
+      filters += ' Overdue';
+    }
+    return filters;
   }
 
   selectChip(chip) {

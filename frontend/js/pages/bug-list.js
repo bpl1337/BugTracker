@@ -3,19 +3,24 @@ class BugListPage {
     this.chips = document.querySelectorAll('[data-filter]');
     this.emptyRow = document.querySelector('#no-bugs');
 
-    this.renderRows();
-    this.rows = document.querySelectorAll('#bug-rows tr[data-filters]');
-
     this.chips.forEach((chip) => {
       chip.addEventListener('click', (e) => {
         e.preventDefault();
         this.selectChip(chip);
       });
     });
+
+    this.load();
   }
 
-  renderRows() {
-    bugs.forEach((bug) => {
+  async load() {
+    const list = await getBugs();
+    this.renderRows(list);
+    this.rows = document.querySelectorAll('#bug-rows tr[data-filters]');
+  }
+
+  renderRows(list) {
+    list.forEach((bug) => {
       const row = document.createElement('tr');
       row.dataset.filters = this.getFilters(bug);
 

@@ -1,0 +1,72 @@
+class RejectPage {
+  constructor() {
+    this.bugCode = getBugCodeFromUrl();
+    this.reason = document.querySelector('#why');
+    this.duplicate = document.querySelector('#dup');
+    this.duplicateField = document.querySelector('#dup-field');
+    this.duplicateHint = document.querySelector('#dup-hint');
+    this.comment = document.querySelector('#cm');
+    this.button = document.querySelector('#reject-btn');
+
+    this.reason.addEventListener('change', () => this.updateFields());
+    this.duplicate.addEventListener('change', () => this.updateFields());
+    this.comment.addEventListener('input', () => clearFieldError(this.comment.closest('.field')));
+    this.button.addEventListener('click', (e) => this.reject(e));
+
+    this.load();
+  }
+
+  async load() {
+    const bug = await setupBugModal();
+    const others = (await getBugs())
+      .filter((item) => item.code !== bug.code)
+      .map((item) => ({ value: item.code, text: `${item.code} · ${item.title}` }));
+    fillSelect(this.duplicate, others, '— Выберите баг');
+
+    const similar = await findSimilar(bug.title);
+    const best = similar.find((item) => item.code !== bug.code);
+    this.duplicate.value = best ? best.code : '';
+    this.comment.value = '';
+    this.updateFields();
+  }
+
+  updateFields() {
+    if (this.reason.value === 'Duplicate') {
+      this.duplicateField.classList.remove('is-hidden');
+    } else {
+      this.duplicateField.classList.add('is-hidden');
+    }
+
+    if (this.duplicate.value === '') {
+      this.duplicateHint.classList.add('is-hidden');
+    } else {
+      const link = document.createElement('a');
+      link.href = bugPage(this.duplicate.value);
+      link.textContent = this.duplicate.value;
+      this.duplicateHint.replaceChildren('Автор получит ссылку на ', link);
+      this.duplicateHint.classList.remove('is-hidden');
+    }
+
+    clearFieldError(this.duplicateField);
+    clearFieldError(this.comment.closest('.field'));
+  }
+
+  async reject(e) {
+    e.preventDefault();
+    const result = await rejectBug(this.bugCode, {
+      reason: this.reason.value,
+      duplicateOf: this.duplicate.value,
+      comment: this.comment.value.trim()
+    });
+
+    if (result === 'rejected') {
+      location.href = bugPage(this.bugCode);
+    } else if (result === 'duplicate-required') {
+      showFieldError(this.duplicateField, 'Выберите баг, дубликатом которого является этот.');
+    } else {
+      showFieldError(this.comment.closest('.field'), 'Напишите комментарий: автор должен понять причину.');
+    }
+  }
+}
+
+new RejectPage();

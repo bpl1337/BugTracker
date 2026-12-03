@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><title>Передать B17 на проверку — БагТрек</title><link rel="stylesheet" href="../../css/main.css"></head>
 <body class="modal-page">
-  <iframe class="modal-bg" src="../bugs/bug-b17-progress.html" tabindex="-1" aria-hidden="true"></iframe>
-  <a class="overlay" href="../bugs/bug-b17-progress.html" aria-label="Закрыть"></a>
+  <iframe class="modal-bg" src="../bugs/bug.html?id=B17" tabindex="-1" aria-hidden="true"></iframe>
+  <a class="overlay" href="../bugs/bug.html?id=B17" aria-label="Закрыть"></a>
   <div class="modal">
-    <div class="modal-head"><div><h2>Передать B17 на проверку</h2><div class="sub">Не работает кнопка «Подтвердить заказ»</div></div><a class="close" href="../bugs/bug-b17-progress.html">×</a></div>
+    <div class="modal-head"><div><h2>Передать B17 на проверку</h2><div class="sub">Не работает кнопка «Подтвердить заказ»</div></div><a class="close" href="../bugs/bug.html?id=B17">×</a></div>
     <div class="modal-body">
       <div class="field"><label for="rel">Релиз исправления <span class="req">*</span></label><select class="select" id="rel" required><option value="" selected disabled>Выберите релиз</option><option>1.1 (до 15.10)</option></select></div>
       <div class="field u-mb-0" id="mr-field"><label for="mr1">Ссылки на коммиты / MR <span class="req">*</span></label>
@@ -13,7 +13,12 @@
       <div class="field"><label for="cm">Комментарий к исправлению</label><textarea class="textarea" id="cm">Исправлен обработчик кнопки, добавлен тест</textarea></div>
       <div class="banner yellow u-mb-0" id="submit-warn">Без релиза и хотя бы одной ссылки отправить нельзя</div>
     </div>
-    <div class="modal-foot"><a class="btn secondary" href="../bugs/bug-b17-progress.html">Отмена</a><a class="btn when-valid" id="submit-btn" href="../bugs/bug-b17-review.html">Отправить</a></div>
+    <div class="modal-foot"><a class="btn secondary" href="../bugs/bug.html?id=B17">Отмена</a><a class="btn when-valid" id="submit-btn" href="../bugs/bug.html?id=B17">Отправить</a></div>
   </div>
 
+  <script defer src="../../js/data/bugs.js"></script>
+  <script defer src="../../js/api.js"></script>
+  <script defer src="../../js/components/forms.js"></script>
+  <script defer src="../../js/components/bug-modal.js"></script>
+  <script defer src="../../js/pages/submit.js"></script>
 </body></html>

@@ -17,11 +17,11 @@
 </header>
 <nav class="tabs">
   <a href="../bugs/bugs.html">Баги<span class="n">4</span></a>
-  <a href="releases.html" class="active">Релизы<span class="n">2</span></a>
+  <a href="releases.html" class="active">Релизы<span class="n" id="releases-count">2</span></a>
   <a href="../members/members.html">Участники<span class="n">3</span></a>
 </nav>
 <main class="page">
-  <div class="banner green flex u-mb-32"><span>Проект <b>Shop</b> создан.</span><span><a class="link u-fs-13" href="../bugs/bugs.html">Перейти к багам</a> <a class="link" id="banner-close" href="#" title="Закрыть">×</a></span></div>
+  <div class="banner green flex u-mb-32 is-hidden"><span>Проект <b>Shop</b> создан.</span><span><a class="link u-fs-13" href="../bugs/bugs.html">Перейти к багам</a> <a class="link" id="banner-close" href="#" title="Закрыть">×</a></span></div>
   <div class="page-head">
     <div>
       <h1>Релизы</h1>
@@ -33,12 +33,14 @@
     <table class="table">
       <thead><tr><th>Версия</th><th>Дата</th><th>Статус</th><th>Багов исправлено</th><th></th></tr></thead>
       <tbody id="releases-body">
-      <tr><td><b>1.0</b></td><td>01.10.2026</td><td><span class="badge st-released">Выпущен</span></td><td class="muted">1 (B9)</td><td><a class="more" href="#">···</a></td></tr>
-      <tr><td><b>1.1</b></td><td>до 15.10.2026</td><td><span class="badge st-planning">Планируется</span></td><td class="muted">—</td><td><a class="more" href="#">···</a></td></tr>
       </tbody>
     </table>
   </div>
 </main>
 
+  <script defer src="../../js/data/bugs.js"></script>
+  <script defer src="../../js/api.js"></script>
+  <script defer src="../../js/components/header.js"></script>
+  <script defer src="../../js/pages/releases.js"></script>
 </body>
 </html>

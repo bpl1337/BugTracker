@@ -20,9 +20,12 @@ class LoginPage {
     }
   }
 
-  login(e) {
-    if (this.email.value !== 'lid@student.tsu.ru' || this.pass.value !== 'demo') {
-      e.preventDefault();
+  async login(e) {
+    e.preventDefault();
+    const ok = await loginUser(this.email.value, this.pass.value);
+    if (ok) {
+      location.href = this.button.href;
+    } else {
       this.error.classList.remove('is-hidden');
     }
   }

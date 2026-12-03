@@ -101,3 +101,8 @@
   text-decoration: none;
   color: var(--ink-2);
 }
+
+.dropzone.dragover {
+  border-color: var(--ink);
+  background: #f7f8fa;
+}

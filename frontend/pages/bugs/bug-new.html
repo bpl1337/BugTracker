@@ -31,7 +31,7 @@
         <label for="title">Заголовок<span class="req">*</span></label>
         <div class="u-row-center">
           <input class="input" id="title" type="text" value="Не работает кнопка «Подтвердить заказ»">
-          <a class="similar" id="similar-chip" href="bug-b9.html">Похоже: B9</a>
+          <a class="similar" id="similar-chip" href="bug.html?id=B9">Похоже: B9</a>
         </div>
         <div class="hint" id="similar-hint">B9 «Кнопка оплаты не активна» уже закрыт. Проверьте, не дубликат ли это.</div>
       </div>
@@ -104,11 +104,15 @@
     <div class="form-foot">
       <span class="left">Поля с <span class="req">*</span> обязательны</span>
       <a class="btn secondary" href="bugs.html">Отмена</a>
-      <a class="btn" id="submit-btn" href="bug-b17-new-toast.html">Создать</a>
+      <a class="btn" id="submit-btn" href="#">Создать</a>
     </div>
   </div>
 </main>
 
+  <script defer src="../../js/data/bugs.js"></script>
+  <script defer src="../../js/api.js"></script>
+  <script defer src="../../js/components/header.js"></script>
   <script defer src="../../js/pages/bug-new.js"></script>
+  <script defer src="../../js/components/attachments.js"></script>
 </body>
 </html>

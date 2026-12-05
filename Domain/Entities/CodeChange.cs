@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using BugTracker.Domain.Enums;
 
 namespace BugTracker.Domain.Entities;
@@ -28,4 +29,32 @@ public class CodeChange
     }
 
     private CodeChange() { }
+
+    public static CodeChange FromInput(string input, string? repositoryUrl)
+    {
+        if (string.IsNullOrWhiteSpace(input))
+            throw new ArgumentException("Укажите ссылку на изменение кода.", nameof(input));
+
+        var trimmed = input.Trim();
+        var match = Regex.Match(trimmed, @"^!(\d+)$");
+        if (match.Success)
+        {
+            if (string.IsNullOrWhiteSpace(repositoryUrl))
+                throw new ArgumentException("У проекта не указан адрес репозитория. Укажите ссылку целиком.", nameof(repositoryUrl));
+
+            var baseUrl = repositoryUrl.Trim().TrimEnd('/');
+            var number = match.Groups[1].Value;
+            var isGitHub = baseUrl.Contains("github.com", StringComparison.OrdinalIgnoreCase);
+            var mergeRequestUrl = isGitHub
+                ? $"{baseUrl}/pull/{number}"
+                : $"{baseUrl}/-/merge_requests/{number}";
+            return new CodeChange(CodeChangeKind.MergeRequest, mergeRequestUrl);
+        }
+
+        var kind = trimmed.Contains("/merge_requests/", StringComparison.OrdinalIgnoreCase) ||
+                   trimmed.Contains("/pull/", StringComparison.OrdinalIgnoreCase)
+            ? CodeChangeKind.MergeRequest
+            : CodeChangeKind.Commit;
+        return new CodeChange(kind, trimmed);
+    }
 }

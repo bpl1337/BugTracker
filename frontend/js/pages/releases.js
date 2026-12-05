@@ -2,7 +2,6 @@ class ReleasesPage {
   constructor() {
     this.closeButton = document.querySelector('#banner-close');
     this.banner = this.closeButton.closest('.banner');
-    this.addButton = document.querySelector('#release-add');
     this.rows = document.querySelector('#releases-body');
     this.count = document.querySelector('#releases-count');
     this.statuses = {
@@ -14,7 +13,6 @@ class ReleasesPage {
       e.preventDefault();
       this.banner.classList.add('is-hidden');
     });
-    this.addButton.addEventListener('click', (e) => this.add(e));
 
     this.load();
   }
@@ -52,13 +50,6 @@ class ReleasesPage {
     }
     row.children[3].textContent = release.fixed;
     this.rows.append(row);
-  }
-
-  async add(e) {
-    e.preventDefault();
-    const release = await addRelease();
-    this.renderRow(release);
-    this.count.textContent = this.rows.querySelectorAll('tr').length;
   }
 }
 

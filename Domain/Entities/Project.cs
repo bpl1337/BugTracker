@@ -67,6 +67,26 @@ public class Project
     public Developer AddDeveloper(Teamlead by, User user) => AddMember<Developer>(by, user);
     public Tester AddTester(Teamlead by, User user) => AddMember<Tester>(by, user);
     
+    public T ChangeRole<T>(Teamlead by, User user) where T : ProjectMembership, new()
+    {
+        EnsureActiveTeamlead(by);
+
+        var current = FindMembership(user)
+            ?? throw new InvalidOperationException("Пользователь не является участником проекта.");
+
+        if (current is Teamlead)
+            throw new InvalidOperationException("Роль тимлида изменить нельзя.");
+
+        if (typeof(T) == typeof(Teamlead))
+            throw new InvalidOperationException("Назначить тимлида через смену роли нельзя.");
+
+        if (current is T)
+            throw new InvalidOperationException("У участника уже эта роль.");
+
+        current.Deactivate(by);
+        return AddMember<T>(by, user);
+    }
+
     public ProjectMembership? FindMembership(User user)
     {
         return Memberships.FirstOrDefault(m => m.IsActive && BelongsTo(m, user));

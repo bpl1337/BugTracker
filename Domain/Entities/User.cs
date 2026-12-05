@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Identity;
 namespace BugTracker.Domain.Entities;
 public class User
 {
+    public const int MinPasswordLength = 6;
+
     public Guid Id { get; private set; }
 
     public string Email { get; private set; } = string.Empty;
@@ -32,6 +34,9 @@ public class User
     {
         if (string.IsNullOrWhiteSpace(password))
             throw new ArgumentException("Введите пароль.", nameof(password));
+
+        if (password.Length < MinPasswordLength)
+            throw new ArgumentException($"Пароль должен быть не короче {MinPasswordLength} символов.", nameof(password));
 
         PasswordHash = new PasswordHasher<User>().HashPassword(this, password);
     }

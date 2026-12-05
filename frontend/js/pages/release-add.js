@@ -1,0 +1,45 @@
+class ReleaseAddPage {
+  constructor() {
+    this.version = document.querySelector('#ra-version');
+    this.versionField = document.querySelector('#ra-version-field');
+    this.date = document.querySelector('#ra-date');
+    this.dateField = document.querySelector('#ra-date-field');
+    this.dateHint = document.querySelector('#ra-date-hint');
+    this.button = document.querySelector('#ra-btn');
+
+    this.version.addEventListener('input', () => this.clearErrors());
+    this.date.addEventListener('input', () => this.clearErrors());
+    this.button.addEventListener('click', (e) => this.add(e));
+  }
+
+  clearErrors() {
+    clearFieldError(this.versionField);
+    clearFieldError(this.dateField);
+    this.dateHint.classList.remove('is-hidden');
+  }
+
+  async add(e) {
+    e.preventDefault();
+    const result = await addRelease(this.version.value.trim(), this.date.value.trim());
+
+    if (typeof result === 'object') {
+      location.href = 'releases.html';
+      return;
+    }
+
+    if (result === 'version-required') {
+      showFieldError(this.versionField, 'Укажите версию релиза.');
+    } else if (result === 'version-taken') {
+      showFieldError(this.versionField, 'Релиз с такой версией уже есть.');
+    } else {
+      let text = 'Введите дату в формате ДД.ММ.ГГГГ, например 08.10.2026.';
+      if (result === 'date-past') {
+        text = `Дата в прошлом. Выберите дату не раньше ${await getToday()}`;
+      }
+      this.dateHint.classList.add('is-hidden');
+      showFieldError(this.dateField, text);
+    }
+  }
+}
+
+new ReleaseAddPage();

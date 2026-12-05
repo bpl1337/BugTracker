@@ -7,7 +7,7 @@ class Attachments {
     this.input = document.createElement('input');
     this.input.type = 'file';
     this.input.multiple = true;
-    this.input.accept = '.png,.jpg,.jpeg,.log';
+    this.input.accept = '.png,.jpg,.jpeg,.log,.txt';
     this.input.classList.add('is-hidden');
     zone.append(this.input);
 
@@ -53,7 +53,7 @@ class Attachments {
       if (result === 'ok') {
         this.addChip(file.name, file.size);
       } else if (result === 'bad-type') {
-        errors.push(`${file.name}: можно только PNG, JPG или LOG`);
+        errors.push(`${file.name}: можно только PNG, JPG, LOG или TXT`);
       } else {
         errors.push(`${file.name}: файл больше 10 МБ`);
       }

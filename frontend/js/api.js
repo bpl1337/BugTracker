@@ -31,10 +31,10 @@ function resetDemoData() {
 const initialProject = { name: 'Shop', key: 'B' };
 
 const initialUsers = [
-  { name: 'Lid', email: 'lid@student.tsu.ru', password: 'demo' },
-  { name: 'Курбан', email: 'kurban@student.tsu.ru', password: 'demo' },
-  { name: 'Семен', email: 'semen@student.tsu.ru', password: 'demo' },
-  { name: 'dev2', email: 'dev2@student.tsu.ru', password: 'demo' }
+  { name: 'Lid', surname: 'Лидов', email: 'lid@student.tsu.ru', password: 'demo' },
+  { name: 'Курбан', surname: 'Курбанов', email: 'kurban@student.tsu.ru', password: 'demo' },
+  { name: 'Семен', surname: 'Семенов', email: 'semen@student.tsu.ru', password: 'demo' },
+  { name: 'dev2', surname: 'Второй', email: 'dev2@student.tsu.ru', password: 'demo' }
 ];
 
 const initialMembers = [
@@ -122,8 +122,11 @@ async function getCurrentUser() {
   };
 }
 
-async function registerUser(name, email, password) {
+async function registerUser(name, surname, email, password) {
   const users = loadData('users', initialUsers);
+  if (!surname) {
+    return 'surname-required';
+  }
   if (users.some((user) => user.email === email)) {
     return 'exists';
   }
@@ -131,7 +134,7 @@ async function registerUser(name, email, password) {
     return 'short-password';
   }
   // Настоящий сервер хранит не пароль, а его хеш
-  users.push({ name: name, email: email, password: password });
+  users.push({ name: name, surname: surname, email: email, password: password });
   saveData('users', users);
   saveData('session', { email: email });
   return 'registered';
@@ -217,7 +220,7 @@ async function suggestPriority(severity) {
 }
 
 async function checkAttachment(fileName, sizeBytes) {
-  const allowed = ['png', 'jpg', 'jpeg', 'log'];
+  const allowed = ['png', 'jpg', 'jpeg', 'log', 'txt'];
   const extension = fileName.split('.').pop().toLowerCase();
   if (!allowed.includes(extension)) {
     return 'bad-type';
@@ -444,9 +447,22 @@ async function getReleases() {
   });
 }
 
-async function addRelease() {
+async function addRelease(version, date) {
   const releases = loadData('releases', initialReleases);
-  const release = { version: `1.${releases.length}`, date: null, status: 'Planning' };
+  if (!version) {
+    return 'version-required';
+  }
+  if (releases.some((item) => item.version === version)) {
+    return 'version-taken';
+  }
+  const released = parseDate(date);
+  if (!released) {
+    return 'date-format';
+  }
+  if (released < demoToday) {
+    return 'date-past';
+  }
+  const release = { version: version, date: formatDate(released), status: 'Planning' };
   releases.push(release);
   saveData('releases', releases);
   return release;

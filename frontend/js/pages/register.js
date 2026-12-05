@@ -1,6 +1,7 @@
 class RegisterPage {
   constructor() {
     this.name = document.querySelector('#reg-name');
+    this.surname = document.querySelector('#reg-surname');
     this.email = document.querySelector('#reg-email');
     this.pass = document.querySelector('#reg-pass');
     this.error = document.querySelector('#reg-error');
@@ -11,7 +12,7 @@ class RegisterPage {
 
   async register(e) {
     e.preventDefault();
-    const result = await registerUser(this.name.value.trim(), this.email.value.trim(), this.pass.value);
+    const result = await registerUser(this.name.value.trim(), this.surname.value.trim(), this.email.value.trim(), this.pass.value);
 
     if (result === 'registered') {
       location.href = this.button.href;
@@ -20,6 +21,8 @@ class RegisterPage {
 
     if (result === 'exists') {
       this.error.textContent = 'Пользователь с такой почтой уже зарегистрирован.';
+    } else if (result === 'surname-required') {
+      this.error.textContent = 'Укажите фамилию.';
     } else {
       this.error.textContent = 'Пароль должен быть не короче 6 символов.';
     }

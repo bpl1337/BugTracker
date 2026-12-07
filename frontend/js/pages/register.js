@@ -23,8 +23,10 @@ class RegisterPage {
       this.error.textContent = 'Пользователь с такой почтой уже зарегистрирован.';
     } else if (result === 'surname-required') {
       this.error.textContent = 'Укажите фамилию.';
-    } else {
+    } else if (result === 'short-password') {
       this.error.textContent = 'Пароль должен быть не короче 6 символов.';
+    } else {
+      this.error.textContent = result;
     }
     this.error.classList.remove('is-hidden');
   }

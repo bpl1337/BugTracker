@@ -95,49 +95,116 @@ async function suggestDeadline(priority) {
 
 // ---------- Сессия и пользователи ----------
 
-async function loginUser(email, password) {
-  const users = loadData('users', initialUsers);
-  const ok = users.some((user) => user.email === email && user.password === password);
-  if (ok) {
-    saveData('session', { email: email });
+let currentUserPromise = null;
+
+async function apiRequest(method, url, body) {
+  const options = { method: method, headers: {} };
+  if (body !== undefined) {
+    options.headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(body);
   }
-  return ok;
+
+  let response;
+  try {
+    response = await fetch(url, options);
+  } catch (e) {
+    return { ok: false, status: 0, data: null, error: 'Сервер недоступен.' };
+  }
+
+  let data = null;
+  const contentType = response.headers.get('Content-Type') || '';
+  if (contentType.includes('json')) {
+    const text = await response.text();
+    if (text) {
+      try {
+        data = JSON.parse(text);
+      } catch (e) {
+        data = null;
+      }
+    }
+  }
+
+  let error = null;
+  if (!response.ok) {
+    error = 'Не удалось выполнить запрос.';
+    if (data) {
+      const messages = data.errors ? Object.values(data.errors).flat() : [];
+      if (data.detail) {
+        error = data.detail;
+      } else if (messages.length > 0) {
+        error = messages[0];
+      } else if (data.title) {
+        error = data.title;
+      }
+    }
+  }
+  return { ok: response.ok, status: response.status, data: data, error: error };
+}
+
+async function loginUser(email, password) {
+  const result = await apiRequest('POST', '/api/account/login', { email: email, password: password });
+  if (result.ok) {
+    currentUserPromise = null;
+  }
+  return result.ok;
 }
 
 async function logout() {
-  localStorage.removeItem(storagePrefix + 'session');
+  await apiRequest('POST', '/api/account/logout');
+  currentUserPromise = null;
 }
 
-// Кто вошёл. Пока никто не входил, считаем, что это Lid (тимлид из сценария).
-async function getCurrentUser() {
-  const session = loadData('session', { email: 'lid@student.tsu.ru' });
-  const user = loadData('users', initialUsers).find((item) => item.email === session.email);
-  const member = loadData('members', initialMembers).find((item) => item.email === session.email);
+async function loadCurrentUser() {
+  const result = await apiRequest('GET', '/api/account/me');
+  if (result.status === 401) {
+    currentUserPromise = null;
+    location.href = '/pages/auth/login.html';
+    return new Promise(() => {});
+  }
+  if (!result.ok) {
+    currentUserPromise = null;
+    throw new Error(result.error);
+  }
+  const email = result.data.email;
+  const member = loadData('members', initialMembers).find((item) => item.email === email);
   const role = member ? member.role : null;
   return {
-    name: user ? user.name : 'Гость',
-    email: session.email,
+    name: result.data.name,
+    surname: result.data.surname,
+    email: email,
     role: role,
     roleName: role ? roleNames[role] : 'не в проекте'
   };
 }
 
+function getCurrentUser() {
+  if (!currentUserPromise) {
+    currentUserPromise = loadCurrentUser();
+  }
+  return currentUserPromise;
+}
+
 async function registerUser(name, surname, email, password) {
-  const users = loadData('users', initialUsers);
   if (!surname) {
     return 'surname-required';
-  }
-  if (users.some((user) => user.email === email)) {
-    return 'exists';
   }
   if (password.length < 6) {
     return 'short-password';
   }
-  // Настоящий сервер хранит не пароль, а его хеш
-  users.push({ name: name, surname: surname, email: email, password: password });
-  saveData('users', users);
-  saveData('session', { email: email });
-  return 'registered';
+  const result = await apiRequest('POST', '/api/account/register', {
+    name: name,
+    surname: surname,
+    email: email,
+    password: password
+  });
+  if (result.ok) {
+    currentUserPromise = null;
+    return 'registered';
+  }
+  if (result.error === 'Пользователь с такой почтой уже зарегистрирован.') {
+    return 'exists';
+  }
+  return result.error;
 }
 
 // ---------- Проект ----------

@@ -1,3 +1,5 @@
+using BugTracker.Domain.Exceptions;
+
 namespace BugTracker.Domain.Entities;
 
 public class Comment
@@ -23,10 +25,10 @@ public class Comment
     public void Edit(ProjectMembership by, string text)
     {
         if (!by.IsActive || by.Id != AuthorId)
-            throw new InvalidOperationException("Изменять комментарий может только его автор.");
+            throw new ForbiddenException("Изменять комментарий может только его автор.");
 
         if (string.IsNullOrWhiteSpace(text))
-            throw new ArgumentException("Введите текст комментария.", nameof(text));
+            throw new DomainException("Введите текст комментария.");
 
         Text = text.Trim();
         EditedAt = DateTime.UtcNow;

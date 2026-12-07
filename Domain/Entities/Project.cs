@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.RegularExpressions;
 using BugTracker.Domain.Enums;
+using BugTracker.Domain.Exceptions;
 
 namespace BugTracker.Domain.Entities;
 public class Project
@@ -23,7 +24,7 @@ public class Project
         ArgumentNullException.ThrowIfNull(creator);
 
         if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("Укажите название проекта.", nameof(name));
+            throw new DomainException("Укажите название проекта.");
 
         Name = name.Trim();
         Key = NormalizeKey(key);
@@ -40,7 +41,7 @@ public class Project
     public static string NormalizeKey(string key)
     {
         if (string.IsNullOrWhiteSpace(key))
-            throw new ArgumentException("Укажите ключ проекта.", nameof(key));
+            throw new DomainException("Укажите ключ проекта.");
 
         return key.Trim().ToUpperInvariant();
     }
@@ -50,14 +51,14 @@ public class Project
         EnsureActiveTeamlead(by);
 
         if (string.IsNullOrWhiteSpace(version))
-            throw new ArgumentException("Укажите версию релиза.", nameof(version));
+            throw new DomainException("Укажите версию релиза.");
 
         version = version.Trim();
         if (Releases.Any(r => r.Version == version))
-            throw new InvalidOperationException($"Релиз {version} уже есть в проекте.");
+            throw new DomainException($"Релиз {version} уже есть в проекте.");
         
         if (dueDate is not null && dueDate < DateOnly.FromDateTime(DateTime.UtcNow))
-            throw new InvalidOperationException("Дата релиза не может быть в прошлом.");
+            throw new DomainException("Дата релиза не может быть в прошлом.");
 
         var release = new Release(this, version, dueDate);
         Releases.Add(release);
@@ -72,16 +73,16 @@ public class Project
         EnsureActiveTeamlead(by);
 
         var current = FindMembership(user)
-            ?? throw new InvalidOperationException("Пользователь не является участником проекта.");
+            ?? throw new NotFoundException("Пользователь не является участником проекта.");
 
         if (current is Teamlead)
-            throw new InvalidOperationException("Роль тимлида изменить нельзя.");
+            throw new DomainException("Роль тимлида изменить нельзя.");
 
         if (typeof(T) == typeof(Teamlead))
-            throw new InvalidOperationException("Назначить тимлида через смену роли нельзя.");
+            throw new DomainException("Назначить тимлида через смену роли нельзя.");
 
         if (current is T)
-            throw new InvalidOperationException("У участника уже эта роль.");
+            throw new DomainException("У участника уже эта роль.");
 
         current.Deactivate(by);
         return AddMember<T>(by, user);
@@ -97,7 +98,7 @@ public class Project
         Severity severity, BugPriority priority, Release? foundIn)
     {
         if (!author.IsActive || author.ProjectId != Id)
-            throw new InvalidOperationException("Баги могут заводить только тестировщики этого проекта.");
+            throw new ForbiddenException("Баги могут заводить только тестировщики этого проекта.");
         
         Require(title, "Заголовок");
         Require(description, "Описание");
@@ -106,7 +107,7 @@ public class Project
         Require(actualResult, "Фактический результат");
 
         if (foundIn is not null && foundIn.ProjectId != Id)
-            throw new InvalidOperationException("Релиз принадлежит другому проекту.");
+            throw new DomainException("Релиз принадлежит другому проекту.");
 
         var bug = new Bug(this, author, NextBugNumber, title.Trim(), description.Trim(),
             stepsToReproduce.Trim(), expectedResult.Trim(), actualResult.Trim(),
@@ -132,7 +133,7 @@ public class Project
     public List<Bug> GetBugs(ProjectMembership viewer, BugFilter filter, string? query)
     {
         if (!viewer.IsActive || viewer.ProjectId != Id)
-            throw new InvalidOperationException("Нет доступа к проекту.");
+            throw new ForbiddenException("Нет доступа к проекту.");
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
@@ -164,7 +165,7 @@ public class Project
     private void EnsureActiveTeamlead(Teamlead by)
     {
         if (!by.IsActive || by.ProjectId != Id)
-            throw new InvalidOperationException("Это действие доступно только действующему тимлиду проекта.");
+            throw new ForbiddenException("Это действие доступно только действующему тимлиду проекта.");
     }
     
     private T AddMember<T>(Teamlead by, User user) where T : ProjectMembership, new()
@@ -172,7 +173,7 @@ public class Project
         EnsureActiveTeamlead(by);
         
         if (FindMembership(user) is not null)
-            throw new InvalidOperationException("Этот пользователь уже участник проекта.");
+            throw new DomainException("Этот пользователь уже участник проекта.");
         
         var former = Memberships.OfType<T>().FirstOrDefault(m => BelongsTo(m, user));
         if (former is not null)
@@ -196,7 +197,7 @@ public class Project
     private static void Require(string value, string fieldName)
     {
         if (string.IsNullOrWhiteSpace(value))
-            throw new ArgumentException($"Заполните обязательное поле «{fieldName}».");
+            throw new DomainException($"Заполните обязательное поле «{fieldName}».");
     }
     
     private static HashSet<string> Stems(string text)

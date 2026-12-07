@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using BugTracker.Domain.Enums;
+using BugTracker.Domain.Exceptions;
 
 namespace BugTracker.Domain.Entities;
 
@@ -15,13 +16,13 @@ public class CodeChange
             throw new ArgumentOutOfRangeException(nameof(kind));
 
         if (string.IsNullOrWhiteSpace(url))
-            throw new ArgumentException("Укажите ссылку на изменение кода.", nameof(url));
+            throw new DomainException("Укажите ссылку на изменение кода.");
 
         var trimmedUrl = url.Trim();
         if (!Uri.TryCreate(trimmedUrl, UriKind.Absolute, out var uri) ||
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
-            throw new ArgumentException("Укажите корректную HTTP/HTTPS-ссылку.", nameof(url));
+            throw new DomainException("Укажите корректную HTTP/HTTPS-ссылку.");
         }
 
         Kind = kind;
@@ -33,14 +34,14 @@ public class CodeChange
     public static CodeChange FromInput(string input, string? repositoryUrl)
     {
         if (string.IsNullOrWhiteSpace(input))
-            throw new ArgumentException("Укажите ссылку на изменение кода.", nameof(input));
+            throw new DomainException("Укажите ссылку на изменение кода.");
 
         var trimmed = input.Trim();
         var match = Regex.Match(trimmed, @"^!(\d+)$");
         if (match.Success)
         {
             if (string.IsNullOrWhiteSpace(repositoryUrl))
-                throw new ArgumentException("У проекта не указан адрес репозитория. Укажите ссылку целиком.", nameof(repositoryUrl));
+                throw new DomainException("У проекта не указан адрес репозитория. Укажите ссылку целиком.");
 
             var baseUrl = repositoryUrl.Trim().TrimEnd('/');
             var number = match.Groups[1].Value;

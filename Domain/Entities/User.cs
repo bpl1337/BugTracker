@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using BugTracker.Domain.Exceptions;
 
 namespace BugTracker.Domain.Entities;
 public class User
@@ -17,10 +18,10 @@ public class User
     public User(string email, string name, string surname, string password)
     {
         if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("Укажите имя.", nameof(name));
+            throw new DomainException("Укажите имя.");
 
         if (string.IsNullOrWhiteSpace(surname))
-            throw new ArgumentException("Укажите фамилию.", nameof(surname));
+            throw new DomainException("Укажите фамилию.");
 
         Email = NormalizeEmail(email);
         Name = name.Trim();
@@ -33,10 +34,10 @@ public class User
     public void SetPassword(string password)
     {
         if (string.IsNullOrWhiteSpace(password))
-            throw new ArgumentException("Введите пароль.", nameof(password));
+            throw new DomainException("Введите пароль.");
 
         if (password.Length < MinPasswordLength)
-            throw new ArgumentException($"Пароль должен быть не короче {MinPasswordLength} символов.", nameof(password));
+            throw new DomainException($"Пароль должен быть не короче {MinPasswordLength} символов.");
 
         PasswordHash = new PasswordHasher<User>().HashPassword(this, password);
     }
@@ -44,7 +45,7 @@ public class User
     public static string NormalizeEmail(string email)
     {
         if (string.IsNullOrWhiteSpace(email))
-            throw new ArgumentException("Укажите почту.", nameof(email));
+            throw new DomainException("Укажите почту.");
 
         return email.Trim().ToLowerInvariant();
     }

@@ -1,4 +1,5 @@
 using BugTracker.Domain.Enums;
+using BugTracker.Domain.Exceptions;
 
 namespace BugTracker.Domain.Entities;
 public abstract class ProjectMembership
@@ -29,11 +30,11 @@ public abstract class ProjectMembership
     public void Deactivate(Teamlead by)
     {
         if (!by.IsActive || by.ProjectId != ProjectId)
-            throw new InvalidOperationException(
+            throw new ForbiddenException(
                 "Деактивировать участника может только действующий тимлид этого проекта.");
         
         if (this is Teamlead)
-            throw new InvalidOperationException("Нельзя деактивировать тимлида проекта.");
+            throw new DomainException("Нельзя деактивировать тимлида проекта.");
 
         IsActive = false;
     }

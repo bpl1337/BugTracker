@@ -1,4 +1,5 @@
 using BugTracker.Domain.Enums;
+using BugTracker.Domain.Exceptions;
 
 namespace BugTracker.Domain.Entities;
 
@@ -108,20 +109,20 @@ public class Bug
         long sizeBytes, string storagePath)
     {
         if (!IsActiveProjectMember(by) || !IsSameMember(Author, by))
-            throw new InvalidOperationException("Прикреплять файлы может только автор бага.");
+            throw new ForbiddenException("Прикреплять файлы может только автор бага.");
 
         if (Status != BugStatus.New)
-            throw new InvalidOperationException("Вложения добавляются только при создании бага, после разбора их менять нельзя.");
+            throw new DomainException("Вложения добавляются только при создании бага, после разбора их менять нельзя.");
 
         if (string.IsNullOrWhiteSpace(fileName))
-            throw new ArgumentException("Укажите имя файла.", nameof(fileName));
+            throw new DomainException("Укажите имя файла.");
 
         if (string.IsNullOrWhiteSpace(storagePath))
-            throw new ArgumentException("Укажите путь к файлу.", nameof(storagePath));
+            throw new DomainException("Укажите путь к файлу.");
 
         var trimmedFileName = fileName.Trim();
         if (!Attachment.IsAcceptable(kind, trimmedFileName, sizeBytes))
-            throw new ArgumentException("Недопустимый тип или размер вложения.");
+            throw new DomainException("Недопустимый тип или размер вложения.");
 
         var attachment = new Attachment(Id, kind, trimmedFileName, sizeBytes, storagePath.Trim());
         Attachments.Add(attachment);
@@ -132,10 +133,10 @@ public class Bug
         string? priorityNote, Release release, DateOnly deadline, Developer? assignee)
     {
         if (!IsActiveProjectMember(by))
-            throw new InvalidOperationException("Планировать баг может только действующий тимлид этого проекта.");
+            throw new ForbiddenException("Планировать баг может только действующий тимлид этого проекта.");
 
         if (Status != BugStatus.New)
-            throw new InvalidOperationException("Запланировать можно только новый баг.");
+            throw new DomainException("Запланировать можно только новый баг.");
 
         if (!Enum.IsDefined(priority))
             throw new ArgumentOutOfRangeException(nameof(priority));
@@ -145,21 +146,21 @@ public class Bug
 
         ArgumentNullException.ThrowIfNull(release);
         if (!BelongsToProject(release))
-            throw new InvalidOperationException("Релиз принадлежит другому проекту.");
+            throw new DomainException("Релиз принадлежит другому проекту.");
 
         if (release.IsReleased)
-            throw new InvalidOperationException("Нельзя запланировать баг в уже выпущенный релиз.");
+            throw new DomainException("Нельзя запланировать баг в уже выпущенный релиз.");
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         if (!IsDeadlineValid(deadline, today))
-            throw new InvalidOperationException("Дедлайн не может быть в прошлом.");
+            throw new DomainException("Дедлайн не может быть в прошлом.");
 
         if (assignee is not null && !IsActiveProjectMember(assignee))
-            throw new InvalidOperationException("Ответственным можно назначить только действующего разработчика этого проекта.");
+            throw new DomainException("Ответственным можно назначить только действующего разработчика этого проекта.");
 
         var normalizedNote = string.IsNullOrWhiteSpace(priorityNote) ? null : priorityNote.Trim();
         if (basis == Enums.PriorityBasis.Other && normalizedNote is null)
-            throw new ArgumentException("При основании «Другое» заполните пояснение.", nameof(priorityNote));
+            throw new DomainException("При основании «Другое» заполните пояснение.");
         var oldStatus = Status;
 
         Record(by, nameof(Status), oldStatus.ToString(), BugStatus.Planned.ToString());
@@ -201,17 +202,17 @@ public class Bug
     public void AssignResponsible(Teamlead by, Developer developer)
     {
         if (!IsActiveProjectMember(by))
-            throw new InvalidOperationException("Назначать ответственного может только действующий тимлид этого проекта.");
+            throw new ForbiddenException("Назначать ответственного может только действующий тимлид этого проекта.");
 
         if (Status != BugStatus.Planned)
-            throw new InvalidOperationException("Назначить ответственного можно только для запланированного бага.");
+            throw new DomainException("Назначить ответственного можно только для запланированного бага.");
 
         if (HasAssignee())
-            throw new InvalidOperationException("У бага уже назначен ответственный.");
+            throw new DomainException("У бага уже назначен ответственный.");
 
         ArgumentNullException.ThrowIfNull(developer);
         if (!IsActiveProjectMember(developer))
-            throw new InvalidOperationException("Ответственным можно назначить только действующего разработчика этого проекта.");
+            throw new DomainException("Ответственным можно назначить только действующего разработчика этого проекта.");
 
         Record(by, nameof(Assignee), null, GetActorDisplay(developer));
 
@@ -225,10 +226,10 @@ public class Bug
     public void Reject(Teamlead by, RejectionReason reason, Bug? original, string? comment)
     {
         if (!IsActiveProjectMember(by))
-            throw new InvalidOperationException("Отклонить баг может только действующий тимлид этого проекта.");
+            throw new ForbiddenException("Отклонить баг может только действующий тимлид этого проекта.");
 
         if (Status != BugStatus.New)
-            throw new InvalidOperationException("Отклонить можно только новый баг.");
+            throw new DomainException("Отклонить можно только новый баг.");
 
         if (!Enum.IsDefined(reason))
             throw new ArgumentOutOfRangeException(nameof(reason));
@@ -236,18 +237,18 @@ public class Bug
         if (reason == Enums.RejectionReason.Duplicate)
         {
             if (original is null)
-                throw new ArgumentException("Для дубликата необходимо указать исходный баг.", nameof(original));
+                throw new DomainException("Для дубликата необходимо указать исходный баг.");
 
             if (ReferenceEquals(original, this) || (Id != Guid.Empty && original.Id == Id))
-                throw new InvalidOperationException("Баг не может быть дубликатом самого себя.");
+                throw new DomainException("Баг не может быть дубликатом самого себя.");
 
             if (!BelongsToSameProject(original))
-                throw new InvalidOperationException("Исходный баг принадлежит другому проекту.");
+                throw new DomainException("Исходный баг принадлежит другому проекту.");
         }
 
         var normalizedComment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
         if (reason == Enums.RejectionReason.Other && normalizedComment is null)
-            throw new ArgumentException("Укажите комментарий при отклонении с причиной «Другое».", nameof(comment));
+            throw new DomainException("Укажите комментарий при отклонении с причиной «Другое».");
 
         var oldStatus = Status;
 
@@ -283,13 +284,13 @@ public class Bug
     public void TakeInWork(Developer by)
     {
         if (!IsActiveProjectMember(by))
-            throw new InvalidOperationException("Взять баг в работу может только действующий разработчик этого проекта.");
+            throw new ForbiddenException("Взять баг в работу может только действующий разработчик этого проекта.");
 
         if (Status != BugStatus.Planned)
-            throw new InvalidOperationException("Взять в работу можно только запланированный баг.");
+            throw new DomainException("Взять в работу можно только запланированный баг.");
 
         if (HasAssignee() && !IsAssignedTo(by))
-            throw new InvalidOperationException("Баг уже взят другим разработчиком.");
+            throw new DomainException("Баг уже взят другим разработчиком.");
 
         var oldStatus = Status;
 
@@ -314,20 +315,20 @@ public class Bug
         List<CodeChange> changes, string? comment)
     {
         if (!IsActiveProjectMember(by))
-            throw new InvalidOperationException("Передать исправление на проверку может только действующий разработчик этого проекта.");
+            throw new ForbiddenException("Передать исправление на проверку может только действующий разработчик этого проекта.");
 
         if (!IsAssignedTo(by))
-            throw new InvalidOperationException("Передать исправление на проверку может только ответственный разработчик.");
+            throw new ForbiddenException("Передать исправление на проверку может только ответственный разработчик.");
 
         if (Status is not (BugStatus.InProgress or BugStatus.NeedsRework))
-            throw new InvalidOperationException("Передать на проверку можно только баг в работе или на доработке.");
+            throw new DomainException("Передать на проверку можно только баг в работе или на доработке.");
 
         ArgumentNullException.ThrowIfNull(fixRelease);
         if (!BelongsToProject(fixRelease))
-            throw new InvalidOperationException("Релиз принадлежит другому проекту.");
+            throw new DomainException("Релиз принадлежит другому проекту.");
 
         if (changes is null || changes.Count == 0 || changes.Any(c => c is null))
-            throw new ArgumentException("Укажите хотя бы одну ссылку на изменение кода.", nameof(changes));
+            throw new DomainException("Укажите хотя бы одну ссылку на изменение кода.");
 
         var newChanges = changes
             .Where(c => !CodeChanges.Any(existing => existing.Url == c.Url))
@@ -361,10 +362,10 @@ public class Bug
         Release? fixRelease, string? returnReason)
     {
         if (!IsActiveProjectMember(by))
-            throw new InvalidOperationException("Проверять исправление может только действующий тестировщик этого проекта.");
+            throw new ForbiddenException("Проверять исправление может только действующий тестировщик этого проекта.");
 
         if (Status != BugStatus.InReview)
-            throw new InvalidOperationException("Проверить можно только баг, переданный на проверку.");
+            throw new DomainException("Проверить можно только баг, переданный на проверку.");
 
         if (!Enum.IsDefined(result))
             throw new ArgumentOutOfRangeException(nameof(result));
@@ -375,10 +376,10 @@ public class Bug
         {
             var resolvedRelease = fixRelease ?? FixedIn;
             if (resolvedRelease is null)
-                throw new ArgumentException("Укажите релиз исправления.", nameof(fixRelease));
+                throw new DomainException("Укажите релиз исправления.");
 
             if (!BelongsToProject(resolvedRelease))
-                throw new InvalidOperationException("Релиз принадлежит другому проекту.");
+                throw new DomainException("Релиз принадлежит другому проекту.");
 
             if (!ReferenceEquals(FixedIn, resolvedRelease))
             {
@@ -406,7 +407,7 @@ public class Bug
         }
 
         if (string.IsNullOrWhiteSpace(returnReason))
-            throw new ArgumentException("Укажите причину возврата на доработку.", nameof(returnReason));
+            throw new DomainException("Укажите причину возврата на доработку.");
 
         var trimmedReason = returnReason.Trim();
 
@@ -423,10 +424,10 @@ public class Bug
     public Comment AddComment(ProjectMembership by, string text)
     {
         if (!IsActiveProjectMember(by))
-            throw new InvalidOperationException("Комментировать баг могут только действующие участники этого проекта.");
+            throw new ForbiddenException("Комментировать баг могут только действующие участники этого проекта.");
 
         if (string.IsNullOrWhiteSpace(text))
-            throw new ArgumentException("Введите текст комментария.", nameof(text));
+            throw new DomainException("Введите текст комментария.");
 
         var comment = new Comment(Id, by, text.Trim());
         Comments.Add(comment);

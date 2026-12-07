@@ -1,3 +1,5 @@
+using BugTracker.Domain.Exceptions;
+
 namespace BugTracker.Domain.Entities;
 
 public class Release
@@ -24,14 +26,14 @@ public class Release
         EnsureActiveTeamlead(by);
 
         if (string.IsNullOrWhiteSpace(version))
-            throw new ArgumentException("Укажите версию релиза.", nameof(version));
+            throw new DomainException("Укажите версию релиза.");
 
         version = version.Trim();
         if (Project.Releases.Any(r => r != this && r.Version == version))
-            throw new InvalidOperationException($"Релиз {version} уже есть в проекте.");
+            throw new DomainException($"Релиз {version} уже есть в проекте.");
 
         if (!IsReleased && dueDate is not null && dueDate < DateOnly.FromDateTime(DateTime.UtcNow))
-            throw new InvalidOperationException("Дата релиза не может быть в прошлом.");
+            throw new DomainException("Дата релиза не может быть в прошлом.");
 
         Version = version;
         DueDate = dueDate;
@@ -46,6 +48,6 @@ public class Release
     private void EnsureActiveTeamlead(Teamlead by)
     {
         if (!by.IsActive || by.ProjectId != ProjectId)
-            throw new InvalidOperationException("Это действие доступно только действующему тимлиду проекта.");
+            throw new ForbiddenException("Это действие доступно только действующему тимлиду проекта.");
     }
 }

@@ -26,8 +26,11 @@ services:
         condition: service_healthy
     environment:
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=bugtracker;Username=bugtracker;Password=${POSTGRES_PASSWORD}"
+    volumes:
+      - keys:/home/app/.aspnet/DataProtection-Keys
     ports:
       - "80:8080"
 
 volumes:
   pgdata:
+  keys:

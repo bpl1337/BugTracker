@@ -50,10 +50,7 @@ public class Project
     {
         EnsureActiveTeamlead(by);
 
-        if (string.IsNullOrWhiteSpace(version))
-            throw new DomainException("Укажите версию релиза.");
-
-        version = version.Trim();
+        version = Release.NormalizeVersion(version);
         if (Releases.Any(r => r.Version == version))
             throw new DomainException($"Релиз {version} уже есть в проекте.");
         

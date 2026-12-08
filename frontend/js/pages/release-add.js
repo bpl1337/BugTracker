@@ -29,6 +29,8 @@ class ReleaseAddPage {
 
     if (result === 'version-required') {
       showFieldError(this.versionField, 'Укажите версию релиза.');
+    } else if (result === 'version-format') {
+      showFieldError(this.versionField, 'Версия должна быть в формате 1.0 или 1.0.1.');
     } else if (result === 'version-taken') {
       showFieldError(this.versionField, 'Релиз с такой версией уже есть.');
     } else if (result === 'date-format' || result === 'date-past') {

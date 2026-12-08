@@ -647,6 +647,9 @@ async function addRelease(version, date) {
   if (!version) {
     return 'version-required';
   }
+  if (!/^[0-9]+\.[0-9]+(\.[0-9]+)?$/.test(version)) {
+    return 'version-format';
+  }
   const parsed = parseDate(date);
   if (!parsed) {
     return 'date-format';

@@ -1,9 +1,12 @@
+using System.Text.RegularExpressions;
 using BugTracker.Domain.Exceptions;
 
 namespace BugTracker.Domain.Entities;
 
 public class Release
 {
+    private static readonly Regex VersionPattern = new(@"^[0-9]+\.[0-9]+(\.[0-9]+)?$");
+
     public Guid Id { get; private set; }
     public string Version { get; private set; } = string.Empty;
     public DateOnly? DueDate { get; private set; }
@@ -25,10 +28,7 @@ public class Release
     {
         EnsureActiveTeamlead(by);
 
-        if (string.IsNullOrWhiteSpace(version))
-            throw new DomainException("Укажите версию релиза.");
-
-        version = version.Trim();
+        version = NormalizeVersion(version);
         if (Project.Releases.Any(r => r != this && r.Version == version))
             throw new DomainException($"Релиз {version} уже есть в проекте.");
 
@@ -43,6 +43,18 @@ public class Release
     {
         EnsureActiveTeamlead(by);
         IsReleased = true;
+    }
+
+    internal static string NormalizeVersion(string version)
+    {
+        if (string.IsNullOrWhiteSpace(version))
+            throw new DomainException("Укажите версию релиза.");
+
+        version = version.Trim();
+        if (!VersionPattern.IsMatch(version))
+            throw new DomainException("Версия должна быть в формате 1.0 или 1.0.1.");
+
+        return version;
     }
 
     private void EnsureActiveTeamlead(Teamlead by)

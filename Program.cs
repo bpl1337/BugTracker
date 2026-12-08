@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using BugTracker.Data;
 using BugTracker.ErrorHandling;
 using BugTracker.Services;
@@ -37,7 +38,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     });
 builder.Services.AddAuthorization();
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(null, false)));
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();

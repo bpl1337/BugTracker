@@ -15,6 +15,7 @@ public class BugTrackerService
     private const string MemberExistsMessage = "Этот пользователь уже участник проекта.";
     private const string UnknownRoleMessage = "Неизвестная роль участника.";
     private const string BugNotFoundMessage = "Баг не найден.";
+    private const int CreateBugAttempts = 3;
 
     private readonly AppDbContext _db;
 
@@ -215,24 +216,14 @@ public class BugTrackerService
 
     public async Task<List<Bug>> GetBugsAsync(Guid userId, string key, BugFilter filter, string? query)
     {
-        var normalizedKey = Project.NormalizeKey(key);
-
-        var project = await _db.Projects
-            .AsNoTrackingWithIdentityResolution()
-            .Include(p => p.Memberships.Where(m => m.UserId == userId && m.IsActive))
-            .Include(p => p.Bugs)
-            .ThenInclude(b => b.Assignee)
-            .ThenInclude(a => a!.User)
-            .Include(p => p.Bugs)
-            .ThenInclude(b => b.FixedIn)
-            .AsSplitQuery()
-            .FirstOrDefaultAsync(p => p.Key == normalizedKey)
-            ?? throw new NotFoundException("Проект не найден.");
-
-        var viewer = project.Memberships.FirstOrDefault(m => m.UserId == userId && m.IsActive)
-            ?? throw new ForbiddenException("Нет доступа к проекту.");
-
+        var (project, viewer) = await LoadProjectWithBugsAsync(userId, key);
         return project.GetBugs(viewer, filter, query);
+    }
+
+    public async Task<List<Bug>> FindSimilarBugsAsync(Guid userId, string key, string title)
+    {
+        var (project, _) = await LoadProjectWithBugsAsync(userId, key);
+        return project.FindSimilar(title);
     }
 
     public async Task<(Bug Bug, ProjectMembership Viewer)> GetBugAsync(Guid userId, string key, string code)
@@ -260,6 +251,105 @@ public class BugTrackerService
             ?? throw new NotFoundException(BugNotFoundMessage);
 
         return (bug, viewer);
+    }
+
+    public async Task<Bug> CreateBugAsync(Guid userId, string key, string title, string description,
+        List<string> steps, string expectedResult, string actualResult,
+        Severity severity, BugPriority priority, string? foundInVersion)
+    {
+        var normalizedKey = Project.NormalizeKey(key);
+        var stepsText = string.Join("\n", steps.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()));
+
+        for (var attempt = 1; ; attempt++)
+        {
+            var project = await _db.Projects
+                .Include(p => p.Memberships.Where(m => m.IsActive))
+                .ThenInclude(m => m.User)
+                .Include(p => p.Releases)
+                .FirstOrDefaultAsync(p => p.Key == normalizedKey)
+                ?? throw new NotFoundException("Проект не найден.");
+
+            var membership = project.Memberships.FirstOrDefault(m => m.UserId == userId)
+                ?? throw new ForbiddenException("Нет доступа к проекту.");
+
+            if (membership is not Tester tester)
+                throw new ForbiddenException("Баги могут заводить только тестировщики этого проекта.");
+
+            var foundIn = FindRelease(project, foundInVersion);
+
+            var bug = project.CreateBug(tester, title, description, stepsText,
+                expectedResult, actualResult, severity, priority, foundIn);
+
+            try
+            {
+                await _db.SaveChangesAsync();
+                return bug;
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < CreateBugAttempts)
+            {
+                _db.ChangeTracker.Clear();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new DomainException("Не удалось создать баг, попробуйте ещё раз.");
+            }
+        }
+    }
+
+    public async Task<Comment> AddCommentAsync(Guid userId, string key, string code, string text)
+    {
+        var normalizedKey = Project.NormalizeKey(key);
+
+        var project = await _db.Projects
+            .Include(p => p.Memberships.Where(m => m.UserId == userId && m.IsActive))
+            .ThenInclude(m => m.User)
+            .FirstOrDefaultAsync(p => p.Key == normalizedKey)
+            ?? throw new NotFoundException("Проект не найден.");
+
+        var author = project.Memberships.FirstOrDefault()
+            ?? throw new ForbiddenException("Нет доступа к проекту.");
+
+        var number = ParseBugNumber(code, project.Key);
+
+        var bug = await _db.Bugs
+            .FirstOrDefaultAsync(b => b.ProjectId == project.Id && b.Number == number)
+            ?? throw new NotFoundException(BugNotFoundMessage);
+
+        var comment = bug.AddComment(author, text);
+        await _db.SaveChangesAsync();
+        return comment;
+    }
+
+    private async Task<(Project Project, ProjectMembership Viewer)> LoadProjectWithBugsAsync(Guid userId, string key)
+    {
+        var normalizedKey = Project.NormalizeKey(key);
+
+        var project = await _db.Projects
+            .AsNoTrackingWithIdentityResolution()
+            .Include(p => p.Memberships.Where(m => m.UserId == userId && m.IsActive))
+            .Include(p => p.Bugs)
+            .ThenInclude(b => b.Assignee)
+            .ThenInclude(a => a!.User)
+            .Include(p => p.Bugs)
+            .ThenInclude(b => b.FixedIn)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(p => p.Key == normalizedKey)
+            ?? throw new NotFoundException("Проект не найден.");
+
+        var viewer = project.Memberships.FirstOrDefault(m => m.UserId == userId && m.IsActive)
+            ?? throw new ForbiddenException("Нет доступа к проекту.");
+
+        return (project, viewer);
+    }
+
+    private static Release? FindRelease(Project project, string? version)
+    {
+        if (string.IsNullOrWhiteSpace(version))
+            return null;
+
+        var trimmed = version.Trim();
+        return project.Releases.FirstOrDefault(r => r.Version == trimmed)
+            ?? throw new DomainException($"Релиз {trimmed} не найден в проекте.");
     }
 
     private static int ParseBugNumber(string code, string projectKey)

@@ -1,6 +1,3 @@
-// Общая шапка: вошедший пользователь, меню с выходом, проект, счётчики во вкладках.
-// Подключается на всех страницах, где есть .topbar.
-
 class Header {
   constructor() {
     this.bar = document.querySelector('.topbar');

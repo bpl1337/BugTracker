@@ -51,7 +51,7 @@ class Attachments {
     for (const file of files) {
       const result = await checkAttachment(file.name, file.size);
       if (result === 'ok') {
-        this.addChip(file.name, file.size);
+        this.addChip(file);
       } else if (result === 'bad-type') {
         errors.push(`${file.name}: можно только PNG, JPG, LOG или TXT`);
       } else {
@@ -67,21 +67,15 @@ class Attachments {
     }
   }
 
-  addChip(name, size) {
+  addChip(file) {
     const chip = document.createElement('span');
+    chip.file = file;
     chip.className = 'file-chip';
     chip.innerHTML = '<span class="sz"></span><a class="x" href="#">✕</a>';
-    chip.prepend(name + ' ');
-    chip.querySelector('.sz').textContent = this.formatSize(size);
+    chip.prepend(file.name + ' ');
+    chip.querySelector('.sz').textContent = formatFileSize(file.size);
     this.chips.append(chip);
     this.setupChip(chip);
-  }
-
-  formatSize(size) {
-    if (size < 1024 * 1024) {
-      return `${Math.max(1, Math.round(size / 1024))} КБ`;
-    }
-    return `${(size / 1024 / 1024).toFixed(1)} МБ`;
   }
 }
 

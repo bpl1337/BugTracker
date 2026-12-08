@@ -63,8 +63,10 @@ class RejectPage {
       location.href = bugPage(this.bugCode);
     } else if (result === 'duplicate-required') {
       showFieldError(this.duplicateField, 'Выберите баг, дубликатом которого является этот.');
-    } else {
+    } else if (result === 'comment-required') {
       showFieldError(this.comment.closest('.field'), 'Напишите комментарий: автор должен понять причину.');
+    } else {
+      showFieldError(this.comment.closest('.field'), result);
     }
   }
 }

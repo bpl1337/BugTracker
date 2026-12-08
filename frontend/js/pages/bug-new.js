@@ -11,13 +11,14 @@ class BugNewPage {
     this.priority = document.querySelector('#prio');
 
     this.button.addEventListener('click', (e) => this.submit(e));
-    this.title.addEventListener('input', () => this.checkSimilar());
+    this.title.addEventListener('input', () => this.scheduleSimilar());
     this.addStepLink.addEventListener('click', (e) => {
       e.preventDefault();
       this.addStep();
     });
     this.severity.addEventListener('change', () => this.updatePriority());
-    this.checkSimilar();
+    this.similarTimer = null;
+    this.errorText = this.errorBox.textContent;
     this.loadReleases();
   }
 
@@ -70,17 +71,18 @@ class BugNewPage {
     });
 
     if (hasEmpty) {
+      this.errorBox.textContent = this.errorText;
       this.errorBox.classList.remove('is-hidden');
       return;
     }
+    this.errorBox.classList.add('is-hidden');
 
     const steps = [...document.querySelectorAll('#steps-field .step-row input')]
       .map((input) => input.value.trim())
       .filter((step) => step !== '');
-    const attachments = [...document.querySelectorAll('.dropzone .file-chip')].map((chip) => ({
-      name: chip.firstChild.textContent.trim(),
-      size: chip.querySelector('.sz').textContent
-    }));
+    const attachments = [...document.querySelectorAll('.dropzone .file-chip')]
+      .map((chip) => chip.file)
+      .filter((file) => file);
 
     const bug = await createBug({
       title: this.title.value.trim(),
@@ -93,7 +95,17 @@ class BugNewPage {
       foundIn: document.querySelector('#rel').value,
       attachments: attachments
     });
+    if (typeof bug === 'string') {
+      this.errorBox.textContent = bug;
+      this.errorBox.classList.remove('is-hidden');
+      return;
+    }
     location.href = `bug.html?id=${encodeURIComponent(bug.code)}&created=1`;
+  }
+
+  scheduleSimilar() {
+    clearTimeout(this.similarTimer);
+    this.similarTimer = setTimeout(() => this.checkSimilar(), 300);
   }
 
   async checkSimilar() {
@@ -108,7 +120,7 @@ class BugNewPage {
     const bug = found[0];
     this.similarChip.textContent = `Похоже: ${bug.code}`;
     this.similarChip.href = `bug.html?id=${encodeURIComponent(bug.code)}`;
-    this.similarHint.textContent = `${bug.code} «${bug.title}» уже закрыт. Проверьте, не дубликат ли это.`;
+    this.similarHint.textContent = `${bug.code} «${bug.title}» уже заведён, статус «${statuses[bug.status].name}». Проверьте, не дубликат ли это.`;
     this.similarChip.classList.remove('is-hidden');
     this.similarHint.classList.remove('is-hidden');
   }

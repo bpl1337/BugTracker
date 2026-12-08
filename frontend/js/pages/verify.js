@@ -26,7 +26,7 @@ class VerifyPage {
     this.release.value = bug.fixRelease || '';
     const sub = document.querySelector('.modal-head .sub');
     if (bug.links.length > 0) {
-      sub.textContent = `${bug.code} · исправление ${bug.links.map((link) => link.id).join(', ')}, автор ${bug.assignee || '—'}`;
+      sub.textContent = `${bug.code} · исправление ${bug.links.map((link) => link.label).join(', ')}, автор ${bug.assignee || '—'}`;
     }
   }
 
@@ -54,8 +54,12 @@ class VerifyPage {
 
     if (result === 'saved') {
       location.href = bugPage(this.bugCode);
-    } else {
+    } else if (result === 'reason-required') {
       showFieldError(this.reasonField, 'Напишите, что всё ещё не работает.');
+    } else if (this.result === 'NotFixed') {
+      showFieldError(this.reasonField, result);
+    } else {
+      showFieldError(this.release.closest('.field'), result);
     }
   }
 }

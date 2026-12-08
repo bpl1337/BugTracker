@@ -1,54 +1,18 @@
-// «Сервер» на время разработки.
-// Данные хранятся в localStorage браузера и переживают перезагрузку страницы.
-// Когда бэкенд Семена будет готов, тела функций заменятся на fetch(...).
-// Страницы при этом не меняются: они знают только имена функций и их ответы.
+const storedProjectKeyName = 'bugtrack.currentProjectKey';
 
-// ---------- Хранилище ----------
+function getStoredProjectKey() {
+  return localStorage.getItem(storedProjectKeyName);
+}
 
-const storagePrefix = 'bugtrack.';
-
-function loadData(key, initial) {
-  const saved = localStorage.getItem(storagePrefix + key);
-  if (saved === null) {
-    return JSON.parse(JSON.stringify(initial));
+function setStoredProjectKey(key) {
+  if (key === null) {
+    localStorage.removeItem(storedProjectKeyName);
+  } else {
+    localStorage.setItem(storedProjectKeyName, key);
   }
-  return JSON.parse(saved);
 }
-
-function saveData(key, value) {
-  localStorage.setItem(storagePrefix + key, JSON.stringify(value));
-}
-
-// Вернуть демо-данные к началу: вызвать в консоли браузера resetDemoData()
-function resetDemoData() {
-  Object.keys(localStorage)
-    .filter((key) => key.startsWith(storagePrefix))
-    .forEach((key) => localStorage.removeItem(key));
-}
-
-// ---------- Начальные данные ----------
-
-const initialProject = { name: 'Shop', key: 'B' };
-
-const initialUsers = [
-  { name: 'Lid', surname: 'Лидов', email: 'lid@student.tsu.ru', password: 'demo' },
-  { name: 'Курбан', surname: 'Курбанов', email: 'kurban@student.tsu.ru', password: 'demo' },
-  { name: 'Семен', surname: 'Семенов', email: 'semen@student.tsu.ru', password: 'demo' },
-  { name: 'dev2', surname: 'Второй', email: 'dev2@student.tsu.ru', password: 'demo' }
-];
-
-const initialMembers = [
-  { name: 'Lid', email: 'lid@student.tsu.ru', role: 'lead' },
-  { name: 'Курбан', email: 'kurban@student.tsu.ru', role: 'tester' },
-  { name: 'Семен', email: 'semen@student.tsu.ru', role: 'developer' }
-];
 
 const roleNames = { lead: 'Тимлид', tester: 'Тестировщик', developer: 'Разработчик' };
-
-// ---------- Даты ----------
-
-// «Сегодня» для демо: по сценарию проекта это 06.10.2026. Настоящую дату знает сервер.
-const demoToday = new Date(2026, 9, 6);
 
 function formatDate(date) {
   const day = String(date.getDate()).padStart(2, '0');
@@ -70,35 +34,71 @@ function parseDate(text) {
   return date;
 }
 
-// Отметка времени для истории: дата из демо, время настоящее
-function stamp() {
-  const now = new Date();
-  const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  return `${formatDate(demoToday).slice(0, 5)}, ${time}`;
+function isoToDisplay(iso) {
+  if (!iso) {
+    return null;
+  }
+  const parts = String(iso).slice(0, 10).split('-');
+  return `${parts[2]}.${parts[1]}.${parts[0]}`;
+}
+
+function displayToIso(date) {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function parseServerDateTime(iso) {
+  if (!iso) {
+    return null;
+  }
+  const text = String(iso);
+  const hasZone = /(Z|[+-]\d{2}:?\d{2})$/i.test(text);
+  return new Date(hasZone ? text : `${text}Z`);
+}
+
+function formatClock(date) {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+function formatStamp(iso) {
+  const date = parseServerDateTime(iso);
+  if (!date) {
+    return '';
+  }
+  return `${formatDate(date).slice(0, 5)}, ${formatClock(date)}`;
+}
+
+function formatMoment(iso) {
+  return formatStamp(iso).replace(', ', ' в ');
+}
+
+function formatFileSize(size) {
+  if (size < 1024 * 1024) {
+    return `${Math.max(1, Math.round(size / 1024))} КБ`;
+  }
+  return `${(size / 1024 / 1024).toFixed(1)} МБ`;
 }
 
 async function getToday() {
-  return formatDate(demoToday);
+  const result = await authorizedRequest('GET', '/api/today');
+  if (!result.ok) {
+    throw new Error(result.error);
+  }
+  return isoToDisplay(result.data.today);
 }
 
 async function suggestDeadline(priority) {
-  const days = { P1: 2, P2: 4, P3: 9 };
-  const date = new Date(demoToday);
-  date.setDate(date.getDate() + days[priority]);
-  return formatDate(date);
+  const result = await authorizedRequest('GET', `/api/suggestions/deadline?priority=${encodeURIComponent(priority)}`);
+  if (!result.ok) {
+    throw new Error(result.error);
+  }
+  return isoToDisplay(result.data.deadline);
 }
-
-// ---------- Сессия и пользователи ----------
 
 let currentUserPromise = null;
 
-async function apiRequest(method, url, body) {
-  const options = { method: method, headers: {} };
-  if (body !== undefined) {
-    options.headers['Content-Type'] = 'application/json';
-    options.body = JSON.stringify(body);
-  }
-
+async function sendRequest(url, options) {
   let response;
   try {
     response = await fetch(url, options);
@@ -136,12 +136,43 @@ async function apiRequest(method, url, body) {
   return { ok: response.ok, status: response.status, data: data, error: error };
 }
 
+async function apiRequest(method, url, body) {
+  const options = { method: method, headers: {} };
+  if (body !== undefined) {
+    options.headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(body);
+  }
+  return sendRequest(url, options);
+}
+
+async function authorizedRequest(method, url, body) {
+  const result = await apiRequest(method, url, body);
+  if (result.status === 401) {
+    location.href = '/pages/auth/login.html';
+    return new Promise(() => {});
+  }
+  return result;
+}
+
+async function uploadAttachment(url, file) {
+  const extension = file.name.split('.').pop().toLowerCase();
+  const form = new FormData();
+  form.append('file', file);
+  form.append('kind', ['png', 'jpg', 'jpeg'].includes(extension) ? 'Screenshot' : 'Log');
+  const result = await sendRequest(url, { method: 'POST', body: form });
+  if (result.status === 401) {
+    location.href = '/pages/auth/login.html';
+    return new Promise(() => {});
+  }
+  return result;
+}
+
 async function loginUser(email, password) {
   const result = await apiRequest('POST', '/api/account/login', { email: email, password: password });
   if (result.ok) {
     currentUserPromise = null;
     currentProjectPromise = null;
-    saveData('currentProjectKey', null);
+    setStoredProjectKey(null);
   }
   return result.ok;
 }
@@ -150,7 +181,7 @@ async function logout() {
   await apiRequest('POST', '/api/account/logout');
   currentUserPromise = null;
   currentProjectPromise = null;
-  saveData('currentProjectKey', null);
+  setStoredProjectKey(null);
 }
 
 async function loadCurrentUser() {
@@ -175,6 +206,7 @@ async function loadCurrentUser() {
   return {
     name: result.data.name,
     surname: result.data.surname,
+    fullName: `${result.data.name} ${result.data.surname}`,
     email: email,
     role: role,
     roleName: role ? roleNames[role] : 'не в проекте'
@@ -204,7 +236,7 @@ async function registerUser(name, surname, email, password) {
   if (result.ok) {
     currentUserPromise = null;
     currentProjectPromise = null;
-    saveData('currentProjectKey', null);
+    setStoredProjectKey(null);
     return 'registered';
   }
   if (result.error === 'Пользователь с такой почтой уже зарегистрирован.') {
@@ -212,8 +244,6 @@ async function registerUser(name, surname, email, password) {
   }
   return result.error;
 }
-
-// ---------- Проект ----------
 
 const serverRoles = { Teamlead: 'lead', Developer: 'developer', Tester: 'tester' };
 
@@ -230,7 +260,7 @@ function mapProject(data) {
 }
 
 async function loadCurrentProject() {
-  const storedKey = loadData('currentProjectKey', null);
+  const storedKey = getStoredProjectKey();
   if (!storedKey) {
     const list = await apiRequest('GET', '/api/projects');
     if (list.status === 401) {
@@ -243,7 +273,7 @@ async function loadCurrentProject() {
     if (list.data.length === 0) {
       return null;
     }
-    saveData('currentProjectKey', list.data[0].key);
+    setStoredProjectKey(list.data[0].key);
     return mapProject(list.data[0]);
   }
   const result = await apiRequest('GET', `/api/projects/${encodeURIComponent(storedKey)}`);
@@ -251,7 +281,7 @@ async function loadCurrentProject() {
     return mapProject(result.data);
   }
   if (result.status === 403 || result.status === 404) {
-    saveData('currentProjectKey', null);
+    setStoredProjectKey(null);
     return { denied: true };
   }
   if (result.status === 401) {
@@ -292,7 +322,7 @@ async function createProject(name, key, repositoryUrl, description) {
     description: description
   });
   if (result.ok) {
-    saveData('currentProjectKey', result.data.key);
+    setStoredProjectKey(result.data.key);
     currentProjectPromise = null;
     return 'created';
   }
@@ -304,66 +334,240 @@ async function createProject(name, key, repositoryUrl, description) {
 
 async function getCounts() {
   return {
-    bugs: loadData('bugs', bugs).length,
+    bugs: (await getBugs()).length,
     releases: (await getReleases()).length,
     members: (await getMembers()).length
   };
 }
 
-// ---------- Баги ----------
+const serverStatuses = { InReview: 'Review', NeedsRework: 'Rework' };
+const clientStatuses = { Review: 'InReview', Rework: 'NeedsRework' };
 
-function isOverdue(bug) {
-  const deadline = parseDate(bug.deadline);
-  if (deadline === null || bug.status === 'Closed' || bug.status === 'Rejected') {
-    return false;
-  }
-  return deadline < demoToday;
+function toClientStatus(status) {
+  return serverStatuses[status] || status;
 }
 
-function withOverdue(bug) {
-  return { ...bug, overdue: isOverdue(bug) };
+function toServerStatus(status) {
+  return clientStatuses[status] || status;
+}
+
+const basisTexts = {
+  BlocksDelivery: 'Блокирует сдачу проекта',
+  BreaksKeyScenario: 'Ломает ключевой сценарий',
+  TeacherRequest: 'Просьба преподавателя',
+  Other: 'Другое'
+};
+
+const rejectionTexts = {
+  NotReproducible: 'Не воспроизводится',
+  Other: 'Не является багом'
+};
+
+const codeChangeTexts = { MergeRequest: 'Merge request', Commit: 'Коммит' };
+
+function statusText(status) {
+  const known = statuses[toClientStatus(status)];
+  return known ? known.name : status;
+}
+
+function changeText(label, oldValue, newValue) {
+  if (oldValue) {
+    return `${label} ${oldValue} → ${newValue}`;
+  }
+  return `${label} ${newValue}`;
+}
+
+function historyText(entry) {
+  const actor = entry.actor;
+  const oldValue = entry.oldValue;
+  const newValue = entry.newValue;
+  switch (entry.field) {
+    case 'Status':
+      if (!oldValue) {
+        return `${actor} создал баг, статус «${statusText(newValue)}»`;
+      }
+      return `${actor}: статус «${statusText(oldValue)}» → «${statusText(newValue)}»`;
+    case 'Priority':
+      return `${actor}: ${changeText('приоритет', oldValue, newValue)}`;
+    case 'PriorityBasis':
+      return `${actor}: ${changeText('основание', oldValue && basisTexts[oldValue], basisTexts[newValue] || newValue)}`;
+    case 'PriorityNote':
+      return `${actor}: ${changeText('пояснение к основанию', oldValue, newValue)}`;
+    case 'PlannedIn':
+      return `${actor}: ${changeText('релиз', oldValue, newValue)}`;
+    case 'Deadline':
+      return `${actor}: ${changeText('дедлайн', isoToDisplay(oldValue), isoToDisplay(newValue))}`;
+    case 'Assignee':
+      return `${actor}: ${changeText('ответственный', oldValue, newValue)}`;
+    case 'RejectionReason':
+      return `${actor}: причина отклонения «${rejectionReasonText(newValue, null)}»`;
+    case 'DuplicateOf':
+      return `${actor}: дубликат ${newValue}`;
+    case 'RejectionComment':
+      return `${actor}: комментарий к отклонению «${newValue}»`;
+    case 'FixedIn':
+      return `${actor}: ${changeText('релиз исправления', oldValue, newValue)}`;
+    case 'CodeChanges':
+      return `${actor}: добавил ссылки ${newValue}`;
+    case 'ReturnReason':
+      return `${actor}: причина возврата «${newValue}»`;
+    default:
+      return `${actor}: ${entry.field} ${oldValue ? `${oldValue} → ` : ''}${newValue || ''}`.trim();
+  }
+}
+
+function rejectionReasonText(reason, duplicateOf) {
+  if (!reason) {
+    return null;
+  }
+  if (reason === 'Duplicate') {
+    return duplicateOf ? `Дубликат ${duplicateOf}` : 'Дубликат';
+  }
+  return rejectionTexts[reason] || reason;
+}
+
+function basisText(basis, note) {
+  if (!basis) {
+    return null;
+  }
+  const name = basisTexts[basis] || basis;
+  return note ? `${name}: ${note}` : name;
+}
+
+function codeChangeLabel(change) {
+  const tail = change.url.replace(/\/+$/, '').split('/').pop();
+  if (change.kind === 'MergeRequest') {
+    return /^\d+$/.test(tail) ? `!${tail}` : change.url;
+  }
+  return tail.length > 7 ? tail.slice(0, 7) : tail;
+}
+
+function mapBugListItem(item) {
+  return {
+    code: item.code,
+    title: item.title,
+    status: toClientStatus(item.status),
+    priority: item.priority,
+    severity: item.severity,
+    assignee: item.assignee || null,
+    deadline: isoToDisplay(item.deadline),
+    fixedIn: item.fixedIn || null,
+    overdue: item.isOverdue
+  };
+}
+
+function mapComment(comment) {
+  return {
+    id: comment.id,
+    author: comment.author,
+    when: formatStamp(comment.createdAt),
+    text: comment.text
+  };
+}
+
+function lastHistoryEntry(history, field, newValue) {
+  const found = history.filter((item) => item.field === field && item.newValue === newValue);
+  return found.length > 0 ? found[found.length - 1] : null;
+}
+
+function mapBugDetails(data, projectKey) {
+  const status = toClientStatus(data.status);
+  const history = data.history || [];
+  const submitted = lastHistoryEntry(history, 'Status', 'InReview');
+  const closed = lastHistoryEntry(history, 'Status', 'Closed');
+  const notFixed = (data.verifications || []).filter((item) => item.result === 'NotFixed');
+  const rework = notFixed.length > 0 ? notFixed[notFixed.length - 1] : null;
+  const attachmentBase = `/api/projects/${encodeURIComponent(projectKey)}/bugs/${encodeURIComponent(data.code)}/attachments`;
+
+  return {
+    code: data.code,
+    title: data.title,
+    status: status,
+    priority: data.priority,
+    severity: data.severity,
+    assignee: data.assignee || null,
+    author: data.author,
+    createdAt: formatMoment(data.createdAt),
+    basis: basisText(data.priorityBasis, data.priorityNote),
+    planRelease: data.plannedIn || null,
+    deadline: isoToDisplay(data.deadline),
+    fixRelease: data.fixedIn || null,
+    foundIn: data.foundIn || null,
+    description: data.description,
+    steps: data.steps || [],
+    expected: data.expectedResult,
+    actual: data.actualResult,
+    overdue: data.isOverdue,
+    rejectReason: rejectionReasonText(data.rejectionReason, data.duplicateOf),
+    rejectComment: data.rejectionComment || null,
+    returnCount: data.returnCount,
+    attachments: (data.attachments || []).map((file) => ({
+      id: file.id,
+      name: file.fileName,
+      size: formatFileSize(file.sizeBytes),
+      url: `${attachmentBase}/${encodeURIComponent(file.id)}`
+    })),
+    links: (data.codeChanges || []).map((change) => ({
+      id: change.url,
+      label: codeChangeLabel(change),
+      title: codeChangeTexts[change.kind] || change.kind,
+      state: status === 'Closed' ? 'merged' : 'open'
+    })),
+    comments: (data.comments || []).map(mapComment),
+    history: history.map((item) => ({ when: formatStamp(item.changedAt), text: historyText(item) })),
+    submittedBy: submitted ? submitted.actor : null,
+    submittedAt: submitted ? formatMoment(submitted.changedAt) : null,
+    closedBy: closed ? closed.actor : null,
+    closedAt: closed ? formatMoment(closed.changedAt) : null,
+    reworkBy: rework ? rework.tester : null,
+    reworkAt: rework ? formatMoment(rework.verifiedAt) : null,
+    reworkReason: rework ? rework.returnReason : null,
+    allowedActions: data.allowedActions || []
+  };
+}
+
+async function bugsUrl() {
+  const project = await getProject();
+  return `/api/projects/${encodeURIComponent(project.key)}/bugs`;
 }
 
 async function getBugs() {
-  return loadData('bugs', bugs).map(withOverdue);
+  const result = await authorizedRequest('GET', await bugsUrl());
+  if (!result.ok) {
+    throw new Error(result.error);
+  }
+  return result.data.map(mapBugListItem);
 }
 
 async function getBug(bugCode) {
-  const bug = loadData('bugs', bugs).find((item) => item.code === bugCode);
-  return bug ? withOverdue(bug) : null;
-}
-
-async function getMemberRole(name) {
-  const member = loadData('members', initialMembers).find((item) => item.name === name);
-  return member ? roleNames[member.role] : '';
-}
-
-// Меняет баг, дописывает строку в историю и сохраняет
-function updateBug(bugCode, changes, historyText) {
-  const list = loadData('bugs', bugs);
-  const bug = list.find((item) => item.code === bugCode);
-  Object.assign(bug, changes);
-  if (historyText) {
-    bug.history.push({ when: stamp(), text: historyText });
+  const project = await getProject();
+  const result = await authorizedRequest('GET', `/api/projects/${encodeURIComponent(project.key)}/bugs/${encodeURIComponent(bugCode)}`);
+  if (result.status === 404) {
+    return null;
   }
-  saveData('bugs', list);
-  return bug;
+  if (!result.ok) {
+    throw new Error(result.error);
+  }
+  return mapBugDetails(result.data, project.key);
 }
 
 async function findSimilar(title) {
-  const words = title.toLowerCase().split(' ').filter((word) => word.length > 3);
-  return loadData('bugs', bugs).filter((bug) => {
-    if (bug.status !== 'Closed') {
-      return false;
-    }
-    const bugTitle = bug.title.toLowerCase();
-    return words.some((word) => bugTitle.includes(word));
-  });
+  if (!title || title.trim() === '') {
+    return [];
+  }
+  const result = await authorizedRequest('GET', `${await bugsUrl()}/similar?title=${encodeURIComponent(title.trim())}`);
+  if (!result.ok) {
+    return [];
+  }
+  return result.data.map(mapBugListItem);
 }
 
 async function suggestPriority(severity) {
-  const priorities = { Blocker: 'P1', Major: 'P2', Minor: 'P3' };
-  return priorities[severity];
+  const result = await authorizedRequest('GET', `/api/suggestions/priority?severity=${encodeURIComponent(severity)}`);
+  if (!result.ok) {
+    throw new Error(result.error);
+  }
+  return result.data.priority;
 }
 
 async function checkAttachment(fileName, sizeBytes) {
@@ -379,58 +583,49 @@ async function checkAttachment(fileName, sizeBytes) {
 }
 
 async function createBug(newBug) {
-  const list = loadData('bugs', bugs);
-  const project = loadData('project', initialProject);
-  const number = loadData('nextBugNumber', 18);
-  const me = await getCurrentUser();
-  const when = stamp();
-
-  const bug = {
-    code: `${project.key}${number}`,
+  const project = await getProject();
+  const result = await authorizedRequest('POST', `/api/projects/${encodeURIComponent(project.key)}/bugs`, {
     title: newBug.title,
-    priority: newBug.priority,
-    severity: newBug.severity,
-    status: 'New',
-    assignee: null,
-    author: me.name,
-    createdAt: when.replace(', ', ' в '),
-    basis: null,
-    planRelease: null,
-    deadline: null,
-    fixRelease: null,
-    foundIn: newBug.foundIn,
     description: newBug.description,
     steps: newBug.steps,
-    expected: newBug.expected,
-    actual: newBug.actual,
-    attachments: newBug.attachments,
-    links: [],
-    comments: [],
-    history: [
-      { when: when, text: `${me.name} создал баг, статус «Новый»` },
-      { when: when, text: `Установлены приоритет ${newBug.priority} и серьёзность «${severities[newBug.severity].name}»` }
-    ]
-  };
-  if (bug.attachments.length > 0) {
-    bug.history.push({ when: when, text: `Приложены файлы: ${bug.attachments.map((file) => file.name).join(', ')}` });
+    expectedResult: newBug.expected,
+    actualResult: newBug.actual,
+    severity: newBug.severity,
+    priority: newBug.priority,
+    foundIn: newBug.foundIn || null
+  });
+  if (!result.ok) {
+    return result.error;
   }
 
-  list.unshift(bug);
-  saveData('bugs', list);
-  saveData('nextBugNumber', number + 1);
+  const bug = mapBugDetails(result.data, project.key);
+  bug.attachmentErrors = [];
+  for (const file of newBug.attachments || []) {
+    const upload = await uploadAttachment(`/api/projects/${encodeURIComponent(project.key)}/bugs/${encodeURIComponent(bug.code)}/attachments`, file);
+    if (!upload.ok) {
+      bug.attachmentErrors.push(`${file.name}: ${upload.error}`);
+    }
+  }
   return bug;
 }
 
 async function addComment(bugCode, text) {
-  const me = await getCurrentUser();
-  const comment = { author: me.name, when: stamp(), text: text };
-  const list = loadData('bugs', bugs);
-  list.find((item) => item.code === bugCode).comments.push(comment);
-  saveData('bugs', list);
-  return comment;
+  const project = await getProject();
+  const result = await authorizedRequest('POST', `/api/projects/${encodeURIComponent(project.key)}/bugs/${encodeURIComponent(bugCode)}/comments`, { text: text });
+  if (!result.ok) {
+    return result.error;
+  }
+  return mapComment(result.data);
 }
 
-// ---------- Действия с багом ----------
+async function postBugAction(bugCode, action, body, success) {
+  const project = await getProject();
+  const result = await authorizedRequest('POST', `/api/projects/${encodeURIComponent(project.key)}/bugs/${encodeURIComponent(bugCode)}/${action}`, body);
+  if (result.ok) {
+    return success;
+  }
+  return result.error;
+}
 
 async function planBug(bugCode, plan) {
   if (plan.basis === 'Other' && plan.note === '') {
@@ -440,21 +635,14 @@ async function planBug(bugCode, plan) {
   if (deadline === null) {
     return 'deadline-format';
   }
-  if (deadline < demoToday) {
-    return 'deadline-past';
-  }
-
-  const me = await getCurrentUser();
-  const basisNames = { BlocksDelivery: 'Блокирует сдачу проекта', Other: `Другое: ${plan.note}` };
-  updateBug(bugCode, {
-    status: 'Planned',
+  return postBugAction(bugCode, 'plan', {
     priority: plan.priority,
-    basis: basisNames[plan.basis],
-    planRelease: plan.release,
-    deadline: formatDate(deadline),
-    assignee: plan.assignee || null
-  }, `${me.name} запланировал исправление: релиз ${plan.release}, дедлайн ${formatDate(deadline)}, статус «Запланирован»`);
-  return 'planned';
+    basis: plan.basis,
+    note: plan.note,
+    release: plan.release,
+    deadline: displayToIso(deadline),
+    assigneeUserId: plan.assignee || null
+  }, 'planned');
 }
 
 async function rejectBug(bugCode, reject) {
@@ -464,86 +652,42 @@ async function rejectBug(bugCode, reject) {
   if (reject.reason !== 'Duplicate' && reject.comment === '') {
     return 'comment-required';
   }
+  return postBugAction(bugCode, 'reject', {
+    reason: reject.reason,
+    duplicateOf: reject.reason === 'Duplicate' ? reject.duplicateOf : null,
+    comment: reject.comment
+  }, 'rejected');
+}
 
-  const me = await getCurrentUser();
-  const reasons = {
-    Duplicate: `Дубликат ${reject.duplicateOf}`,
-    NotReproducible: 'Не воспроизводится',
-    Other: 'Не является багом'
-  };
-  updateBug(bugCode, {
-    status: 'Rejected',
-    rejectReason: reasons[reject.reason],
-    planRelease: null,
-    deadline: null
-  }, `${me.name} отклонил баг, причина: ${reasons[reject.reason]}, статус «Отклонён»`);
-  if (reject.comment !== '') {
-    await addComment(bugCode, reject.comment);
-  }
-  return 'rejected';
+async function assignBug(bugCode, userId) {
+  return postBugAction(bugCode, 'assign', { userId: userId }, 'assigned');
 }
 
 async function takeBug(bugCode) {
-  const me = await getCurrentUser();
-  const bug = loadData('bugs', bugs).find((item) => item.code === bugCode);
-  const assignee = bug.assignee || me.name;
-  updateBug(bugCode, { status: 'InProgress', assignee: assignee }, `${assignee} взял баг в работу, статус «В работе»`);
-  return 'taken';
+  return postBugAction(bugCode, 'take', undefined, 'taken');
 }
 
 async function submitFix(bugCode, fix) {
   if (fix.release === '' || fix.links.length === 0) {
     return 'incomplete';
   }
-
-  const me = await getCurrentUser();
-  const bug = loadData('bugs', bugs).find((item) => item.code === bugCode);
-  const links = bug.links.slice();
-  fix.links.forEach((id) => {
-    if (!links.some((link) => link.id === id)) {
-      links.push({ id: id, title: fix.comment || 'Исправление', state: 'open' });
-    }
-  });
-  const again = bug.status === 'Rework' ? 'повторно ' : '';
-  updateBug(bugCode, {
-    status: 'Review',
-    fixRelease: fix.release,
-    links: links,
-    submittedBy: me.name,
-    submittedAt: stamp().replace(', ', ' в ')
-  }, `${me.name} ${again}передал исправление ${fix.links.join(', ')} на проверку в релизе ${fix.release}, статус «На проверке»`);
-  return 'submitted';
+  return postBugAction(bugCode, 'submit', {
+    release: fix.release,
+    links: fix.links,
+    comment: fix.comment
+  }, 'submitted');
 }
 
 async function verifyFix(bugCode, check) {
   if (check.result === 'NotFixed' && check.reason === '') {
     return 'reason-required';
   }
-
-  const me = await getCurrentUser();
-  const when = stamp().replace(', ', ' в ');
-  if (check.result === 'Fixed') {
-    const bug = loadData('bugs', bugs).find((item) => item.code === bugCode);
-    const links = bug.links.map((link) => ({ ...link, state: 'merged' }));
-    updateBug(bugCode, {
-      status: 'Closed',
-      fixRelease: check.release,
-      links: links,
-      closedBy: me.name,
-      closedAt: when
-    }, `${me.name} подтвердил исправление в релизе ${check.release}, статус «Закрыт»`);
-  } else {
-    updateBug(bugCode, {
-      status: 'Rework',
-      reworkBy: me.name,
-      reworkAt: when,
-      reworkReason: check.reason
-    }, `${me.name} вернул баг на доработку, статус «На доработке»`);
-  }
-  return 'saved';
+  return postBugAction(bugCode, 'verify', {
+    result: check.result,
+    release: check.result === 'Fixed' ? check.release || null : null,
+    reason: check.result === 'NotFixed' ? check.reason : null
+  }, 'saved');
 }
-
-// ---------- Участники ----------
 
 const clientRoles = { lead: 'Teamlead', developer: 'Developer', tester: 'Tester' };
 
@@ -601,19 +745,6 @@ async function removeMember(userId) {
   return result.error;
 }
 
-// ---------- Релизы ----------
-
-function isoToDisplay(iso) {
-  const parts = iso.split('-');
-  return `${parts[2]}.${parts[1]}.${parts[0]}`;
-}
-
-function displayToIso(date) {
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
-}
-
 function mapRelease(release) {
   return {
     version: release.version,
@@ -628,9 +759,9 @@ async function getReleases() {
   if (!result.ok) {
     throw new Error(result.error);
   }
-  const list = loadData('bugs', bugs);
+  const list = await getBugs();
   return result.data.map(mapRelease).map((release) => {
-    const fixed = list.filter((bug) => bug.status === 'Closed' && bug.fixRelease === release.version);
+    const fixed = list.filter((bug) => bug.status === 'Closed' && bug.fixedIn === release.version);
     let label = release.version;
     if (release.date) {
       label = `${release.version} (до ${release.date.slice(0, 5)})`;

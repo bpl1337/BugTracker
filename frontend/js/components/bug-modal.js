@@ -1,6 +1,3 @@
-// Окно действия над багом: plan.html?id=B17, reject.html?id=B17 и т.д.
-// Берёт номер бага из адреса и подставляет его в фон окна, «Отмена», «×» и подзаголовок.
-
 function getBugCodeFromUrl() {
   return new URLSearchParams(location.search).get('id');
 }

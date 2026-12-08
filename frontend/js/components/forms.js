@@ -18,7 +18,6 @@ function clearFieldError(field) {
   }
 }
 
-// Заполнить <select> вариантами: items — массив { value, text }
 function fillSelect(select, items, placeholder) {
   select.replaceChildren();
   if (placeholder !== undefined) {
@@ -35,7 +34,6 @@ function fillSelect(select, items, placeholder) {
   });
 }
 
-// Релизы для выпадающих списков. onlyPlanned — только те, что ещё не выпущены
 async function releaseOptions(onlyPlanned) {
   const releases = await getReleases();
   return releases

@@ -17,7 +17,7 @@ class BugListPage {
 
   async load() {
     const list = await getBugs();
-    this.me = (await getCurrentUser()).name;
+    this.me = (await getCurrentUser()).fullName;
     this.renderRows(list);
     this.updateCounts(list);
     this.rows = document.querySelectorAll('#bug-rows tr[data-filters]');

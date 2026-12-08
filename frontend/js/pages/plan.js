@@ -30,9 +30,10 @@ class PlanPage {
     const members = await getMembers();
     const developers = members
       .filter((member) => member.role === 'developer')
-      .map((member) => ({ value: member.name, text: `${member.name} (${member.roleName})` }));
+      .map((member) => ({ value: member.userId, text: `${member.name} (${member.roleName})` }));
     fillSelect(this.assignee, developers, '— Не назначен');
-    this.assignee.value = bug.assignee || '';
+    const current = members.find((member) => `${member.name} ${member.surname}` === bug.assignee);
+    this.assignee.value = current ? current.userId : '';
 
     this.priority.value = bug.priority;
     if (bug.deadline) {
@@ -81,8 +82,8 @@ class PlanPage {
       showFieldError(this.note.closest('.field'), 'Напишите пояснение: выбрано основание «Другое».');
     } else {
       let text = 'Введите дату в формате ДД.ММ.ГГГГ, например 08.10.2026.';
-      if (result === 'deadline-past') {
-        text = `Дедлайн в прошлом. Выберите дату не раньше ${await getToday()}`;
+      if (result !== 'deadline-format') {
+        text = result;
       }
       this.deadlineField.classList.add('error');
       this.deadlineMsg.className = 'err';

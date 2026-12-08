@@ -8,6 +8,7 @@ class SubmitPage {
     this.recent = this.bar.querySelectorAll('.chips a');
     this.comment = document.querySelector('#cm');
     this.warn = document.querySelector('#submit-warn');
+    this.warnText = this.warn ? this.warn.textContent : 'Без релиза и хотя бы одной ссылки отправить нельзя';
     this.button = document.querySelector('#submit-btn');
 
     this.linksField.querySelectorAll('.mrrow').forEach((row) => this.setupRow(row));
@@ -97,6 +98,7 @@ class SubmitPage {
     if (!this.warn) {
       return;
     }
+    this.warn.textContent = this.warnText;
     if (this.release.value === '' || this.getLinks().length === 0) {
       this.warn.classList.remove('is-hidden');
     } else {
@@ -120,9 +122,10 @@ class SubmitPage {
     if (!this.warn) {
       this.warn = document.createElement('div');
       this.warn.className = 'banner yellow u-mb-0';
-      this.warn.textContent = 'Без релиза и хотя бы одной ссылки отправить нельзя';
+      this.warn.textContent = this.warnText;
       this.comment.closest('.field').after(this.warn);
     }
+    this.warn.textContent = result === 'incomplete' ? this.warnText : result;
     this.warn.classList.remove('is-hidden');
   }
 }

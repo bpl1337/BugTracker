@@ -1,5 +1,6 @@
 using BugTracker.Data;
 using BugTracker.Domain.Entities;
+using BugTracker.Domain.Enums;
 using BugTracker.Domain.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -13,6 +14,7 @@ public class BugTrackerService
     private const string KeyTakenMessage = "Ключ уже занят.";
     private const string MemberExistsMessage = "Этот пользователь уже участник проекта.";
     private const string UnknownRoleMessage = "Неизвестная роль участника.";
+    private const string BugNotFoundMessage = "Баг не найден.";
 
     private readonly AppDbContext _db;
 
@@ -207,6 +209,68 @@ public class BugTrackerService
 
         await SaveUniqueAsync($"Релиз {release.Version} уже есть в проекте.");
         return release;
+    }
+
+    public DateOnly GetToday() => DateOnly.FromDateTime(DateTime.UtcNow);
+
+    public async Task<List<Bug>> GetBugsAsync(Guid userId, string key, BugFilter filter, string? query)
+    {
+        var normalizedKey = Project.NormalizeKey(key);
+
+        var project = await _db.Projects
+            .AsNoTrackingWithIdentityResolution()
+            .Include(p => p.Memberships.Where(m => m.UserId == userId && m.IsActive))
+            .Include(p => p.Bugs)
+            .ThenInclude(b => b.Assignee)
+            .ThenInclude(a => a!.User)
+            .Include(p => p.Bugs)
+            .ThenInclude(b => b.FixedIn)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(p => p.Key == normalizedKey)
+            ?? throw new NotFoundException("Проект не найден.");
+
+        var viewer = project.Memberships.FirstOrDefault(m => m.UserId == userId && m.IsActive)
+            ?? throw new ForbiddenException("Нет доступа к проекту.");
+
+        return project.GetBugs(viewer, filter, query);
+    }
+
+    public async Task<(Bug Bug, ProjectMembership Viewer)> GetBugAsync(Guid userId, string key, string code)
+    {
+        var project = await GetProjectAsync(userId, key);
+        var viewer = project.Memberships.Single();
+        var number = ParseBugNumber(code, project.Key);
+
+        var bug = await _db.Bugs
+            .AsNoTracking()
+            .Include(b => b.Project)
+            .Include(b => b.Author).ThenInclude(a => a.User)
+            .Include(b => b.Assignee).ThenInclude(a => a!.User)
+            .Include(b => b.FoundIn)
+            .Include(b => b.PlannedIn)
+            .Include(b => b.FixedIn)
+            .Include(b => b.DuplicateOf).ThenInclude(d => d!.Project)
+            .Include(b => b.History).ThenInclude(h => h.Actor).ThenInclude(a => a.User)
+            .Include(b => b.Comments).ThenInclude(c => c.Author).ThenInclude(a => a.User)
+            .Include(b => b.Attachments)
+            .Include(b => b.CodeChanges)
+            .Include(b => b.Verifications).ThenInclude(v => v.Tester).ThenInclude(t => t.User)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(b => b.ProjectId == project.Id && b.Number == number)
+            ?? throw new NotFoundException(BugNotFoundMessage);
+
+        return (bug, viewer);
+    }
+
+    private static int ParseBugNumber(string code, string projectKey)
+    {
+        var trimmed = code.Trim();
+
+        if (!trimmed.StartsWith(projectKey, StringComparison.OrdinalIgnoreCase)
+            || !int.TryParse(trimmed[projectKey.Length..], out var number))
+            throw new NotFoundException(BugNotFoundMessage);
+
+        return number;
     }
 
     private async Task<(Project Project, Teamlead Teamlead)> LoadForTeamleadAsync(

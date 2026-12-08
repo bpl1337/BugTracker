@@ -1,35 +1,31 @@
-// Карточка любого бага: bug.html?id=B17
-// Страница одна, а статус, кнопки, баннер и поля рисуются из данных бага.
-
 const cardStates = {
   New: {
     note: 'Тимлид разбирает баг: планирует исправление или отклоняет',
     actions: [
-      { text: 'Запланировать', who: 'тимлид', page: '../bug-actions/plan.html' },
-      { text: 'Отклонить', who: 'тимлид', page: '../bug-actions/reject.html', css: 'danger' }
+      { text: 'Запланировать', who: 'тимлид', allow: 'Plan', page: '../bug-actions/plan.html' },
+      { text: 'Отклонить', who: 'тимлид', allow: 'Reject', page: '../bug-actions/reject.html', css: 'danger' }
     ]
   },
   Planned: {
     note: 'Исправление запланировано, разработчик может взять баг в работу',
-    actions: [{ text: 'Взять в работу', who: 'разработчик', take: true }]
+    actions: [{ text: 'Взять в работу', who: 'разработчик', allow: 'TakeInWork', take: true }]
   },
   InProgress: {
     note: 'Для передачи нужны релиз исправления и ссылка на MR',
-    actions: [{ text: 'На проверку', who: 'разработчик', page: '../bug-actions/submit.html' }]
+    actions: [{ text: 'На проверку', who: 'разработчик', allow: 'SubmitForReview', page: '../bug-actions/submit.html' }]
   },
   Review: {
     note: 'Тестировщик проверяет исправление',
-    actions: [{ text: 'Результат проверки', who: 'тестировщик', page: '../bug-actions/verify.html' }]
+    actions: [{ text: 'Результат проверки', who: 'тестировщик', allow: 'Verify', page: '../bug-actions/verify.html' }]
   },
   Rework: {
     note: 'Исправьте замечание и снова передайте на проверку',
-    actions: [{ text: 'На проверку', who: 'разработчик', page: '../bug-actions/submit.html' }]
+    actions: [{ text: 'На проверку', who: 'разработчик', allow: 'SubmitForReview', page: '../bug-actions/submit.html' }]
   },
   Rejected: { note: 'Баг отклонён, статус больше не меняется', actions: [] },
   Closed: { note: 'Баг закрыт, статус больше не меняется', actions: [] }
 };
 
-// Маленький помощник: создать элемент с классом и текстом (текст всегда через textContent)
 function el(tag, className, text) {
   const element = document.createElement(tag);
   if (className) {
@@ -61,15 +57,27 @@ class BugCardPage {
       return;
     }
     this.me = await getCurrentUser();
+    this.roles = await this.loadRoles();
 
     this.renderTitle();
     this.renderActions();
     this.renderBanner();
     this.renderDetails();
-    await this.renderProps();
-    await this.renderComments();
+    this.renderProps();
+    this.renderComments();
     this.renderHistory();
     this.showToast();
+  }
+
+  async loadRoles() {
+    const roles = new Map();
+    try {
+      const members = await getMembers();
+      members.forEach((member) => roles.set(`${member.name} ${member.surname}`, member.roleName));
+    } catch (e) {
+      return roles;
+    }
+    return roles;
   }
 
   renderTitle() {
@@ -88,7 +96,8 @@ class BugCardPage {
     const state = cardStates[this.bug.status];
     bar.replaceChildren(el('span', 'lbl', 'Действия'));
 
-    state.actions.forEach((action) => {
+    const allowed = this.bug.allowedActions;
+    state.actions.filter((action) => allowed.includes(action.allow)).forEach((action) => {
       const button = el('a', `btn ${action.css || ''}`.trim(), action.text);
       if (action.take) {
         button.href = '#';
@@ -102,7 +111,10 @@ class BugCardPage {
     const comment = el('a', 'btn secondary', 'Комментировать');
     comment.href = '#comments';
     comment.addEventListener('click', () => setTimeout(() => this.textarea.focus(), 0));
-    bar.append(this.wrapAction(comment, 'все'));
+    if (allowed.includes('AddComment')) {
+      bar.append(this.wrapAction(comment, 'все'));
+    }
+    this.form.classList.toggle('is-hidden', !allowed.includes('AddComment'));
     bar.append(el('span', 'note', state.note));
   }
 
@@ -117,9 +129,9 @@ class BugCardPage {
     const bug = this.bug;
     const banners = {
       New: ['', 'Ждёт разбора', `Баг создан ${bug.createdAt}. Тимлид получил уведомление.`],
-      Review: ['yellow', 'Ждёт проверки', `${bug.submittedBy || bug.assignee} передал исправление ${bug.links.map((link) => link.id).join(', ')} в релизе ${bug.fixRelease}${bug.submittedAt ? ', ' + bug.submittedAt : ''}`],
+      Review: ['yellow', 'Ждёт проверки', `${bug.submittedBy || bug.assignee} передал исправление ${bug.links.map((link) => link.label).join(', ')} в релизе ${bug.fixRelease}${bug.submittedAt ? ', ' + bug.submittedAt : ''}`],
       Rework: ['orange', `Возвращён на доработку ${bug.reworkAt || ''}, ${bug.reworkBy || ''}`, bug.reworkReason || ''],
-      Rejected: ['', 'Отклонён тимлидом', `Причина: ${bug.rejectReason || '—'}`],
+      Rejected: ['', 'Отклонён тимлидом', `Причина: ${bug.rejectReason || '—'}${bug.rejectComment ? `. ${bug.rejectComment}` : ''}`],
       Closed: ['green', 'Исправление подтверждено', `Исправлено в релизе ${bug.fixRelease}. Проверил ${bug.closedBy || '—'} ${bug.closedAt || ''}`]
     };
     const data = banners[bug.status];
@@ -151,8 +163,12 @@ class BugCardPage {
       } else {
         thumb.append(el('span', 'red', 'LOG'));
       }
-      const meta = el('div', 'meta', file.name);
-      meta.append(el('div', 'sz', file.size));
+      const meta = el('div', 'meta');
+      const fileLink = el('a', '', file.name);
+      fileLink.href = file.url;
+      fileLink.target = '_blank';
+      fileLink.rel = 'noopener';
+      meta.append(fileLink, el('div', 'sz', file.size));
       tile.append(thumb, meta);
       return tile;
     });
@@ -163,7 +179,17 @@ class BugCardPage {
 
     const links = bug.links.map((link) => {
       const row = el('div', 'mr');
-      row.append(el('span', 'id', `⑂ ${link.id}`), el('span', 'ttl', link.title), el('span', 'state', link.state), el('span', 'who', bug.assignee || ''));
+      const id = el('span', 'id', '⑂ ');
+      if (/^https?:\/\//i.test(link.id)) {
+        const anchor = el('a', '', link.label);
+        anchor.href = link.id;
+        anchor.target = '_blank';
+        anchor.rel = 'noopener';
+        id.append(anchor);
+      } else {
+        id.append(link.label);
+      }
+      row.append(id, el('span', 'ttl', link.title), el('span', 'state', link.state), el('span', 'who', bug.assignee || ''));
       return row;
     });
     if (links.length === 0) {
@@ -172,7 +198,7 @@ class BugCardPage {
     document.querySelector('#bug-links').replaceChildren(...links);
   }
 
-  async renderProps() {
+  renderProps() {
     const bug = this.bug;
     const props = document.querySelector('#bug-props');
     props.replaceChildren();
@@ -190,10 +216,10 @@ class BugCardPage {
     }
     this.addProp(props, 'Релиз (план)', bug.planRelease);
     this.addProp(props, 'Дедлайн', bug.deadline ? bug.deadline + (bug.overdue ? ' · просрочен' : '') : null);
-    this.addProp(props, 'Ответственный', bug.assignee ? await this.person(bug.assignee, false) : null, 'не назначен');
+    this.addProp(props, 'Ответственный', bug.assignee ? this.person(bug.assignee, false) : null, 'не назначен');
     this.addProp(props, 'Релиз исправления', bug.fixRelease);
     this.addProp(props, 'Найден в релизе', bug.foundIn);
-    this.addProp(props, 'Автор', await this.person(bug.author, true));
+    this.addProp(props, 'Автор', this.person(bug.author, true));
   }
 
   addProp(props, name, value, emptyText) {
@@ -213,24 +239,24 @@ class BugCardPage {
     props.append(row);
   }
 
-  async person(name, dark) {
+  person(name, dark) {
     const box = el('span');
-    const role = await getMemberRole(name);
+    const role = this.roles.get(name) || '';
     box.append(el('span', dark ? 'avatar sm dark' : 'avatar sm', name[0].toUpperCase()), ` ${name}${role ? ` (${role})` : ''}`);
     return box;
   }
 
-  async renderComments() {
+  renderComments() {
     document.querySelectorAll('#comments .comment').forEach((comment) => comment.remove());
     for (const comment of this.bug.comments) {
-      this.form.before(await this.commentElement(comment));
+      this.form.before(this.commentElement(comment));
     }
     document.querySelector('#comments-count').textContent = this.bug.comments.length;
     document.querySelector('#me-avatar').textContent = this.me.name[0].toUpperCase();
   }
 
-  async commentElement(comment) {
-    const role = await getMemberRole(comment.author);
+  commentElement(comment) {
+    const role = this.roles.get(comment.author) || '';
     const box = el('div', 'comment');
     box.append(el('span', role === 'Тимлид' ? 'avatar dark' : 'avatar', comment.author[0].toUpperCase()));
     const body = el('div', 'body');
@@ -279,16 +305,41 @@ class BugCardPage {
 
   async send(e) {
     e.preventDefault();
-    await addComment(this.bugCode, this.textarea.value.trim());
+    const result = await addComment(this.bugCode, this.textarea.value.trim());
+    if (typeof result === 'string') {
+      this.showError(result);
+      return;
+    }
+    this.clearError();
     this.textarea.value = '';
     this.updateButton();
     this.bug = await getBug(this.bugCode);
-    await this.renderComments();
+    this.renderComments();
+  }
+
+  showError(text) {
+    if (!this.errorBox) {
+      this.errorBox = el('div', 'banner red u-mb-24');
+      document.querySelector('#actions').after(this.errorBox);
+    }
+    this.errorBox.textContent = text;
+    this.errorBox.classList.remove('is-hidden');
+  }
+
+  clearError() {
+    if (this.errorBox) {
+      this.errorBox.classList.add('is-hidden');
+    }
   }
 
   async take(e) {
     e.preventDefault();
-    await takeBug(this.bugCode);
+    const result = await takeBug(this.bugCode);
+    if (result !== 'taken') {
+      this.showError(result);
+      return;
+    }
+    this.clearError();
     await this.load();
   }
 }

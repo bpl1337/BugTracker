@@ -11,6 +11,8 @@ public class BugTrackerService
     private const string EmailTakenMessage = "Пользователь с такой почтой уже зарегистрирован.";
     private const string InvalidCredentialsMessage = "Неверная почта или пароль.";
     private const string KeyTakenMessage = "Ключ уже занят.";
+    private const string MemberExistsMessage = "Этот пользователь уже участник проекта.";
+    private const string UnknownRoleMessage = "Неизвестная роль участника.";
 
     private readonly AppDbContext _db;
 
@@ -72,6 +74,22 @@ public class BugTrackerService
             .ToListAsync();
     }
 
+    public async Task<Project> GetProjectAsync(Guid userId, string key)
+    {
+        var normalizedKey = Project.NormalizeKey(key);
+
+        var project = await _db.Projects
+            .AsNoTracking()
+            .Include(p => p.Memberships.Where(m => m.UserId == userId && m.IsActive))
+            .FirstOrDefaultAsync(p => p.Key == normalizedKey)
+            ?? throw new NotFoundException("Проект не найден.");
+
+        if (project.Memberships.Count == 0)
+            throw new ForbiddenException("Нет доступа к проекту.");
+
+        return project;
+    }
+
     public async Task<Project> CreateProjectAsync(
         Guid creatorId, string name, string key, string? repositoryUrl, string? description)
     {
@@ -86,6 +104,151 @@ public class BugTrackerService
 
         await SaveUniqueAsync(KeyTakenMessage);
         return project;
+    }
+
+    public async Task<List<ProjectMembership>> GetMembersAsync(Guid userId, string key)
+    {
+        var normalizedKey = Project.NormalizeKey(key);
+
+        var project = await _db.Projects
+            .AsNoTracking()
+            .Include(p => p.Memberships.Where(m => m.IsActive))
+            .ThenInclude(m => m.User)
+            .FirstOrDefaultAsync(p => p.Key == normalizedKey)
+            ?? throw new NotFoundException("Проект не найден.");
+
+        if (!project.Memberships.Any(m => m.UserId == userId))
+            throw new ForbiddenException("Нет доступа к проекту.");
+
+        return project.Memberships
+            .OrderBy(m => m is Teamlead ? 0 : 1)
+            .ThenBy(m => m.User.Name)
+            .ThenBy(m => m.User.Surname)
+            .ToList();
+    }
+
+    public async Task<ProjectMembership> AddMemberAsync(Guid userId, string key, string email, string role)
+    {
+        var (project, teamlead) = await LoadForTeamleadAsync(userId, key);
+        var normalizedEmail = User.NormalizeEmail(email);
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == normalizedEmail)
+            ?? throw new NotFoundException("Пользователь с такой почтой не найден.");
+
+        ProjectMembership membership = role switch
+        {
+            "Developer" => project.AddDeveloper(teamlead, user),
+            "Tester" => project.AddTester(teamlead, user),
+            _ => throw new DomainException(UnknownRoleMessage)
+        };
+
+        await SaveUniqueAsync(MemberExistsMessage);
+        return membership;
+    }
+
+    public async Task ChangeMemberRoleAsync(Guid userId, string key, Guid memberUserId, string role)
+    {
+        var (project, teamlead) = await LoadForTeamleadAsync(userId, key);
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == memberUserId)
+            ?? throw new NotFoundException("Пользователь не найден.");
+
+        switch (role)
+        {
+            case "Developer":
+                project.ChangeRole<Developer>(teamlead, user);
+                break;
+            case "Tester":
+                project.ChangeRole<Tester>(teamlead, user);
+                break;
+            default:
+                throw new DomainException(UnknownRoleMessage);
+        }
+
+        await SaveDeactivationsFirstAsync();
+    }
+
+    public async Task RemoveMemberAsync(Guid userId, string key, Guid memberUserId)
+    {
+        var (project, teamlead) = await LoadForTeamleadAsync(userId, key);
+
+        var membership = project.Memberships.FirstOrDefault(m => m.UserId == memberUserId && m.IsActive)
+            ?? throw new NotFoundException("Пользователь не является участником проекта.");
+
+        membership.Deactivate(teamlead);
+        await _db.SaveChangesAsync();
+    }
+
+    public async Task<List<Release>> GetReleasesAsync(Guid userId, string key)
+    {
+        var normalizedKey = Project.NormalizeKey(key);
+
+        var project = await _db.Projects
+            .AsNoTracking()
+            .Include(p => p.Memberships.Where(m => m.UserId == userId && m.IsActive))
+            .Include(p => p.Releases)
+            .FirstOrDefaultAsync(p => p.Key == normalizedKey)
+            ?? throw new NotFoundException("Проект не найден.");
+
+        if (project.Memberships.Count == 0)
+            throw new ForbiddenException("Нет доступа к проекту.");
+
+        return project.Releases
+            .OrderBy(r => r.DueDate ?? DateOnly.MaxValue)
+            .ThenBy(r => r.Version)
+            .ToList();
+    }
+
+    public async Task<Release> AddReleaseAsync(Guid userId, string key, string version, DateOnly? dueDate)
+    {
+        var (project, teamlead) = await LoadForTeamleadAsync(userId, key, withReleases: true);
+
+        var release = project.AddRelease(teamlead, version, dueDate);
+
+        await SaveUniqueAsync($"Релиз {release.Version} уже есть в проекте.");
+        return release;
+    }
+
+    private async Task<(Project Project, Teamlead Teamlead)> LoadForTeamleadAsync(
+        Guid userId, string key, bool withReleases = false)
+    {
+        var normalizedKey = Project.NormalizeKey(key);
+
+        IQueryable<Project> query = _db.Projects.Include(p => p.Memberships);
+        if (withReleases)
+            query = query.Include(p => p.Releases);
+
+        var project = await query
+            .FirstOrDefaultAsync(p => p.Key == normalizedKey)
+            ?? throw new NotFoundException("Проект не найден.");
+
+        var membership = project.Memberships.FirstOrDefault(m => m.UserId == userId && m.IsActive)
+            ?? throw new ForbiddenException("Нет доступа к проекту.");
+
+        if (membership is not Teamlead teamlead)
+            throw new ForbiddenException("Это действие доступно только тимлиду проекта.");
+
+        return (project, teamlead);
+    }
+
+    private async Task SaveDeactivationsFirstAsync()
+    {
+        var activated = _db.ChangeTracker.Entries<ProjectMembership>()
+            .Where(e => e.Entity.IsActive && (e.State == EntityState.Added || e.State == EntityState.Modified))
+            .Select(e => (Entry: e, State: e.State))
+            .ToList();
+
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+
+        foreach (var (entry, _) in activated)
+            entry.State = EntityState.Unchanged;
+        await _db.SaveChangesAsync();
+
+        foreach (var (entry, state) in activated)
+            entry.State = state;
+        await SaveUniqueAsync(MemberExistsMessage);
+
+        await transaction.CommitAsync();
     }
 
     private async Task SaveUniqueAsync(string uniqueViolationMessage)

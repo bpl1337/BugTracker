@@ -3,6 +3,8 @@ class ProjectNewPage {
     this.key = document.querySelector('#pn-key');
     this.hint = document.querySelector('#pn-hint');
     this.name = document.querySelector('#pn-name');
+    this.repo = document.querySelector('#pn-repo');
+    this.desc = document.querySelector('#pn-desc');
     this.keyField = document.querySelector('#pn-key-field');
     this.keyError = document.querySelector('#pn-key-err');
     this.button = document.querySelector('#pn-btn');
@@ -14,6 +16,7 @@ class ProjectNewPage {
   updateHint() {
     this.keyField.classList.remove('error');
     this.key.classList.remove('error');
+    this.keyError.textContent = 'Ключ уже занят';
     this.keyError.classList.add('is-hidden');
     this.button.classList.remove('disabled');
 
@@ -29,13 +32,21 @@ class ProjectNewPage {
 
   async create(e) {
     e.preventDefault();
-    const result = await createProject(this.name.value.trim(), this.key.value);
+    const result = await createProject(
+      this.name.value.trim(),
+      this.key.value,
+      this.repo.value.trim(),
+      this.desc.value.trim()
+    );
 
     if (result === 'created') {
       location.href = this.button.href;
       return;
     }
 
+    if (result !== 'taken') {
+      this.keyError.textContent = result;
+    }
     this.keyField.classList.add('error');
     this.key.classList.add('error');
     this.keyError.classList.remove('is-hidden');

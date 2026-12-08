@@ -43,11 +43,6 @@ const initialMembers = [
   { name: 'Семен', email: 'semen@student.tsu.ru', role: 'developer' }
 ];
 
-const initialReleases = [
-  { version: '1.0', date: '01.10.2026', status: 'Released' },
-  { version: '1.1', date: '15.10.2026', status: 'Planning' }
-];
-
 const roleNames = { lead: 'Тимлид', tester: 'Тестировщик', developer: 'Разработчик' };
 
 // ---------- Даты ----------
@@ -145,6 +140,8 @@ async function loginUser(email, password) {
   const result = await apiRequest('POST', '/api/account/login', { email: email, password: password });
   if (result.ok) {
     currentUserPromise = null;
+    currentProjectPromise = null;
+    saveData('currentProjectKey', null);
   }
   return result.ok;
 }
@@ -152,6 +149,8 @@ async function loginUser(email, password) {
 async function logout() {
   await apiRequest('POST', '/api/account/logout');
   currentUserPromise = null;
+  currentProjectPromise = null;
+  saveData('currentProjectKey', null);
 }
 
 async function loadCurrentUser() {
@@ -166,8 +165,13 @@ async function loadCurrentUser() {
     throw new Error(result.error);
   }
   const email = result.data.email;
-  const member = loadData('members', initialMembers).find((item) => item.email === email);
-  const role = member ? member.role : null;
+  let project = null;
+  try {
+    project = await getCurrentProject();
+  } catch (e) {
+    project = null;
+  }
+  const role = project && !project.denied ? project.role : null;
   return {
     name: result.data.name,
     surname: result.data.surname,
@@ -199,6 +203,8 @@ async function registerUser(name, surname, email, password) {
   });
   if (result.ok) {
     currentUserPromise = null;
+    currentProjectPromise = null;
+    saveData('currentProjectKey', null);
     return 'registered';
   }
   if (result.error === 'Пользователь с такой почтой уже зарегистрирован.') {
@@ -209,24 +215,98 @@ async function registerUser(name, surname, email, password) {
 
 // ---------- Проект ----------
 
-async function getProject() {
-  return loadData('project', initialProject);
+const serverRoles = { Teamlead: 'lead', Developer: 'developer', Tester: 'tester' };
+
+let currentProjectPromise = null;
+
+function mapProject(data) {
+  return {
+    key: data.key,
+    name: data.name,
+    repositoryUrl: data.repositoryUrl,
+    description: data.description,
+    role: serverRoles[data.role]
+  };
 }
 
-async function createProject(name, key) {
-  const takenKeys = ['A', 'TEST'];
-  if (takenKeys.includes(key)) {
+async function loadCurrentProject() {
+  const storedKey = loadData('currentProjectKey', null);
+  if (!storedKey) {
+    const list = await apiRequest('GET', '/api/projects');
+    if (list.status === 401) {
+      location.href = '/pages/auth/login.html';
+      return new Promise(() => {});
+    }
+    if (!list.ok) {
+      throw new Error(list.error);
+    }
+    if (list.data.length === 0) {
+      return null;
+    }
+    saveData('currentProjectKey', list.data[0].key);
+    return mapProject(list.data[0]);
+  }
+  const result = await apiRequest('GET', `/api/projects/${encodeURIComponent(storedKey)}`);
+  if (result.ok) {
+    return mapProject(result.data);
+  }
+  if (result.status === 403 || result.status === 404) {
+    saveData('currentProjectKey', null);
+    return { denied: true };
+  }
+  if (result.status === 401) {
+    location.href = '/pages/auth/login.html';
+    return new Promise(() => {});
+  }
+  throw new Error(result.error);
+}
+
+function getCurrentProject() {
+  if (!currentProjectPromise) {
+    currentProjectPromise = loadCurrentProject().catch((e) => {
+      currentProjectPromise = null;
+      throw e;
+    });
+  }
+  return currentProjectPromise;
+}
+
+async function getProject() {
+  const project = await getCurrentProject();
+  if (project === null) {
+    location.href = '/pages/projects/no-projects.html';
+    return new Promise(() => {});
+  }
+  if (project.denied) {
+    location.href = '/pages/projects/no-access.html';
+    return new Promise(() => {});
+  }
+  return project;
+}
+
+async function createProject(name, key, repositoryUrl, description) {
+  const result = await apiRequest('POST', '/api/projects', {
+    name: name,
+    key: key,
+    repositoryUrl: repositoryUrl,
+    description: description
+  });
+  if (result.ok) {
+    saveData('currentProjectKey', result.data.key);
+    currentProjectPromise = null;
+    return 'created';
+  }
+  if (result.error === 'Ключ уже занят.') {
     return 'taken';
   }
-  saveData('project', { name: name, key: key });
-  return 'created';
+  return result.error;
 }
 
 async function getCounts() {
   return {
     bugs: loadData('bugs', bugs).length,
-    releases: loadData('releases', initialReleases).length,
-    members: loadData('members', initialMembers).length
+    releases: (await getReleases()).length,
+    members: (await getMembers()).length
   };
 }
 
@@ -465,42 +545,91 @@ async function verifyFix(bugCode, check) {
 
 // ---------- Участники ----------
 
+const clientRoles = { lead: 'Teamlead', developer: 'Developer', tester: 'Tester' };
+
 async function getMembers() {
-  return loadData('members', initialMembers).map((member) => ({ ...member, roleName: roleNames[member.role] }));
+  const project = await getProject();
+  const result = await apiRequest('GET', `/api/projects/${encodeURIComponent(project.key)}/members`);
+  if (!result.ok) {
+    throw new Error(result.error);
+  }
+  return result.data.map((member) => ({
+    userId: member.userId,
+    name: member.name,
+    surname: member.surname,
+    email: member.email,
+    role: serverRoles[member.role],
+    roleName: roleNames[serverRoles[member.role]]
+  }));
 }
 
 async function addMember(email, role) {
-  const members = loadData('members', initialMembers);
-  if (members.some((member) => member.email === email)) {
-    return 'exists';
+  const project = await getProject();
+  const result = await apiRequest('POST', `/api/projects/${encodeURIComponent(project.key)}/members`, {
+    email: email,
+    role: clientRoles[role]
+  });
+  if (result.ok) {
+    return 'added';
   }
-  const user = loadData('users', initialUsers).find((item) => item.email === email);
-  if (!user) {
+  if (result.status === 404) {
     return 'not-found';
   }
-  members.push({ name: user.name, email: email, role: role });
-  saveData('members', members);
-  return 'added';
+  if (result.error === 'Этот пользователь уже участник проекта.') {
+    return 'exists';
+  }
+  return result.error;
 }
 
-async function changeMemberRole(email, role) {
-  const members = loadData('members', initialMembers);
-  members.find((member) => member.email === email).role = role;
-  saveData('members', members);
-  return 'changed';
+async function changeMemberRole(userId, role) {
+  const project = await getProject();
+  const result = await apiRequest('PUT', `/api/projects/${encodeURIComponent(project.key)}/members/${encodeURIComponent(userId)}/role`, {
+    role: clientRoles[role]
+  });
+  if (result.ok) {
+    return 'changed';
+  }
+  return result.error;
 }
 
-async function removeMember(email) {
-  const members = loadData('members', initialMembers);
-  saveData('members', members.filter((member) => member.email !== email));
-  return 'removed';
+async function removeMember(userId) {
+  const project = await getProject();
+  const result = await apiRequest('DELETE', `/api/projects/${encodeURIComponent(project.key)}/members/${encodeURIComponent(userId)}`);
+  if (result.ok) {
+    return 'removed';
+  }
+  return result.error;
 }
 
 // ---------- Релизы ----------
 
+function isoToDisplay(iso) {
+  const parts = iso.split('-');
+  return `${parts[2]}.${parts[1]}.${parts[0]}`;
+}
+
+function displayToIso(date) {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function mapRelease(release) {
+  return {
+    version: release.version,
+    date: release.dueDate ? isoToDisplay(release.dueDate) : null,
+    status: release.isReleased ? 'Released' : 'Planning'
+  };
+}
+
 async function getReleases() {
+  const project = await getProject();
+  const result = await apiRequest('GET', `/api/projects/${encodeURIComponent(project.key)}/releases`);
+  if (!result.ok) {
+    throw new Error(result.error);
+  }
   const list = loadData('bugs', bugs);
-  return loadData('releases', initialReleases).map((release) => {
+  return result.data.map(mapRelease).map((release) => {
     const fixed = list.filter((bug) => bug.status === 'Closed' && bug.fixRelease === release.version);
     let label = release.version;
     if (release.date) {
@@ -515,22 +644,26 @@ async function getReleases() {
 }
 
 async function addRelease(version, date) {
-  const releases = loadData('releases', initialReleases);
   if (!version) {
     return 'version-required';
   }
-  if (releases.some((item) => item.version === version)) {
-    return 'version-taken';
-  }
-  const released = parseDate(date);
-  if (!released) {
+  const parsed = parseDate(date);
+  if (!parsed) {
     return 'date-format';
   }
-  if (released < demoToday) {
+  const project = await getProject();
+  const result = await apiRequest('POST', `/api/projects/${encodeURIComponent(project.key)}/releases`, {
+    version: version,
+    dueDate: displayToIso(parsed)
+  });
+  if (result.ok) {
+    return mapRelease(result.data);
+  }
+  if (result.error === 'Дата релиза не может быть в прошлом.') {
     return 'date-past';
   }
-  const release = { version: version, date: formatDate(released), status: 'Planning' };
-  releases.push(release);
-  saveData('releases', releases);
-  return release;
+  if (result.error.startsWith('Релиз ') && result.error.includes('уже есть')) {
+    return 'version-taken';
+  }
+  return result.error;
 }

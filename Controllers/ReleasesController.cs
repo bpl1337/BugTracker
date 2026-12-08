@@ -1,0 +1,34 @@
+using BugTracker.Auth;
+using BugTracker.Dtos.Releases;
+using BugTracker.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace BugTracker.Controllers;
+
+[ApiController]
+[Authorize]
+[Route("api/projects/{key}/releases")]
+public class ReleasesController : ControllerBase
+{
+    private readonly BugTrackerService _service;
+
+    public ReleasesController(BugTrackerService service)
+    {
+        _service = service;
+    }
+
+    [HttpGet]
+    public async Task<ActionResult<List<ReleaseResponse>>> GetAll(string key)
+    {
+        var releases = await _service.GetReleasesAsync(User.GetUserId(), key);
+        return Ok(releases.Select(ReleaseResponse.From).ToList());
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<ReleaseResponse>> Add(string key, AddReleaseRequest request)
+    {
+        var release = await _service.AddReleaseAsync(User.GetUserId(), key, request.Version, request.DueDate);
+        return Ok(ReleaseResponse.From(release));
+    }
+}

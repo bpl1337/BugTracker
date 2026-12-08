@@ -8,6 +8,7 @@ class MembersPage {
   }
 
   async load() {
+    this.me = await getCurrentUser();
     const members = await getMembers();
     members.forEach((member) => this.renderRow(member));
     this.count.textContent = members.length;
@@ -26,7 +27,10 @@ class MembersPage {
     row.querySelector('.em').textContent = member.email;
 
     if (member.role === 'lead') {
-      row.children[1].innerHTML = '<span class="tag-gray">Тимлид · это вы</span>';
+      const label = member.email === this.me.email ? 'Тимлид · это вы' : 'Тимлид';
+      row.children[1].innerHTML = `<span class="tag-gray">${label}</span>`;
+    } else if (this.me.role !== 'lead') {
+      row.children[1].textContent = member.roleName;
     } else {
       row.children[1].append(this.createRoleSelect(member));
       row.children[2].append(this.createDeleteButton(member, row));
@@ -45,7 +49,15 @@ class MembersPage {
       select.append(option);
     });
     select.value = member.role;
-    select.addEventListener('change', () => changeMemberRole(member.email, select.value));
+    select.addEventListener('change', async () => {
+      const result = await changeMemberRole(member.userId, select.value);
+      if (result !== 'changed') {
+        alert(result);
+        select.value = member.role;
+      } else {
+        member.role = select.value;
+      }
+    });
     return select;
   }
 
@@ -60,7 +72,11 @@ class MembersPage {
       if (!confirm(`Удалить ${member.name} из проекта?`)) {
         return;
       }
-      await removeMember(member.email);
+      const result = await removeMember(member.userId);
+      if (result !== 'removed') {
+        alert(result);
+        return;
+      }
       row.remove();
       this.count.textContent = this.rows.querySelectorAll('tr').length;
     });

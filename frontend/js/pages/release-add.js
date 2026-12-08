@@ -31,13 +31,15 @@ class ReleaseAddPage {
       showFieldError(this.versionField, 'Укажите версию релиза.');
     } else if (result === 'version-taken') {
       showFieldError(this.versionField, 'Релиз с такой версией уже есть.');
-    } else {
+    } else if (result === 'date-format' || result === 'date-past') {
       let text = 'Введите дату в формате ДД.ММ.ГГГГ, например 08.10.2026.';
       if (result === 'date-past') {
-        text = `Дата в прошлом. Выберите дату не раньше ${await getToday()}`;
+        text = 'Дата в прошлом. Выберите сегодняшнюю или более позднюю дату.';
       }
       this.dateHint.classList.add('is-hidden');
       showFieldError(this.dateField, text);
+    } else {
+      showFieldError(this.versionField, result);
     }
   }
 }

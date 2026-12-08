@@ -485,3 +485,4 @@ appsettings.json
 
 !frontend/pages/releases/
 !Dtos/Releases/
+/files/

@@ -26,11 +26,29 @@ services:
         condition: service_healthy
     environment:
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=bugtracker;Username=bugtracker;Password=${POSTGRES_PASSWORD}"
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
     volumes:
       - keys:/home/app/.aspnet/DataProtection-Keys
+      - files:/app/files
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
     ports:
-      - "80:8080"
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
 
 volumes:
   pgdata:
   keys:
+  files:
+  caddy_data:
+  caddy_config:

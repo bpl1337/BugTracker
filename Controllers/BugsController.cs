@@ -1,9 +1,12 @@
 using BugTracker.Auth;
+using BugTracker.Domain.Entities;
 using BugTracker.Domain.Enums;
 using BugTracker.Dtos.Bugs;
 using BugTracker.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.StaticFiles;
 
 namespace BugTracker.Controllers;
 
@@ -12,6 +15,8 @@ namespace BugTracker.Controllers;
 [Route("api/projects/{key}/bugs")]
 public class BugsController : ControllerBase
 {
+    private static readonly FileExtensionContentTypeProvider ContentTypes = new();
+
     private readonly BugTrackerService _service;
 
     public BugsController(BugTrackerService service)
@@ -61,5 +66,29 @@ public class BugsController : ControllerBase
     {
         var comment = await _service.AddCommentAsync(User.GetUserId(), key, code, request.Text);
         return Ok(CommentResponse.From(comment));
+    }
+
+    [HttpPost("{code}/attachments")]
+    [RequestSizeLimit(Attachment.MaxSizeBytes + 1048576)]
+    public async Task<ActionResult<AttachmentResponse>> UploadAttachment(
+        string key, string code, IFormFile file, [FromForm, BindRequired] AttachmentKind kind)
+    {
+        await using var content = file.OpenReadStream();
+        var attachment = await _service.AddAttachmentAsync(User.GetUserId(), key, code,
+            kind, file.FileName, file.Length, content);
+
+        return CreatedAtAction(nameof(DownloadAttachment), new { key, code, id = attachment.Id },
+            AttachmentResponse.From(attachment));
+    }
+
+    [HttpGet("{code}/attachments/{id:guid}")]
+    public async Task<IActionResult> DownloadAttachment(string key, string code, Guid id)
+    {
+        var (attachment, content) = await _service.OpenAttachmentAsync(User.GetUserId(), key, code, id);
+
+        if (!ContentTypes.TryGetContentType(attachment.FileName, out var contentType))
+            contentType = "application/octet-stream";
+
+        return File(content, contentType, attachment.FileName);
     }
 }

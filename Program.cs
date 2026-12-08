@@ -11,6 +11,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
+builder.Services.AddSingleton(new AttachmentStorage(
+    builder.Configuration["Storage:FilesPath"] ?? Path.Combine(builder.Environment.ContentRootPath, "files")));
 builder.Services.AddScoped<BugTrackerService>();
 
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();

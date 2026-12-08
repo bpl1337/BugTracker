@@ -18,10 +18,12 @@ public class BugTrackerService
     private const int CreateBugAttempts = 3;
 
     private readonly AppDbContext _db;
+    private readonly AttachmentStorage _storage;
 
-    public BugTrackerService(AppDbContext db)
+    public BugTrackerService(AppDbContext db, AttachmentStorage storage)
     {
         _db = db;
+        _storage = storage;
     }
 
     public async Task<User> RegisterUserAsync(string name, string surname, string email, string password)
@@ -298,6 +300,56 @@ public class BugTrackerService
 
     public async Task<Comment> AddCommentAsync(Guid userId, string key, string code, string text)
     {
+        var (bug, author) = await LoadBugForChangeAsync(userId, key, code);
+
+        var comment = bug.AddComment(author, text);
+        await _db.SaveChangesAsync();
+        return comment;
+    }
+
+    public async Task<Attachment> AddAttachmentAsync(Guid userId, string key, string code,
+        AttachmentKind kind, string fileName, long sizeBytes, Stream content)
+    {
+        var (bug, membership) = await LoadBugForChangeAsync(userId, key, code);
+
+        if (membership is not Tester tester)
+            throw new ForbiddenException("Прикреплять файлы может только автор бага.");
+
+        var storageName = Guid.NewGuid().ToString("N");
+        var attachment = bug.AddAttachment(tester, kind, Path.GetFileName(fileName), sizeBytes, storageName);
+
+        await _storage.SaveAsync(storageName, content);
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch
+        {
+            _storage.Delete(storageName);
+            throw;
+        }
+
+        return attachment;
+    }
+
+    public async Task<(Attachment Attachment, Stream Content)> OpenAttachmentAsync(
+        Guid userId, string key, string code, Guid attachmentId)
+    {
+        var project = await GetProjectAsync(userId, key);
+        var number = ParseBugNumber(code, project.Key);
+
+        var attachment = await _db.Attachments
+            .AsNoTracking()
+            .FirstOrDefaultAsync(a => a.Id == attachmentId
+                && _db.Bugs.Any(b => b.Id == a.BugId && b.ProjectId == project.Id && b.Number == number))
+            ?? throw new NotFoundException("Вложение не найдено.");
+
+        return (attachment, _storage.Open(attachment.StoragePath));
+    }
+
+    private async Task<(Bug Bug, ProjectMembership Membership)> LoadBugForChangeAsync(
+        Guid userId, string key, string code)
+    {
         var normalizedKey = Project.NormalizeKey(key);
 
         var project = await _db.Projects
@@ -306,18 +358,17 @@ public class BugTrackerService
             .FirstOrDefaultAsync(p => p.Key == normalizedKey)
             ?? throw new NotFoundException("Проект не найден.");
 
-        var author = project.Memberships.FirstOrDefault()
+        var membership = project.Memberships.FirstOrDefault()
             ?? throw new ForbiddenException("Нет доступа к проекту.");
 
         var number = ParseBugNumber(code, project.Key);
 
         var bug = await _db.Bugs
+            .Include(b => b.Author)
             .FirstOrDefaultAsync(b => b.ProjectId == project.Id && b.Number == number)
             ?? throw new NotFoundException(BugNotFoundMessage);
 
-        var comment = bug.AddComment(author, text);
-        await _db.SaveChangesAsync();
-        return comment;
+        return (bug, membership);
     }
 
     private async Task<(Project Project, ProjectMembership Viewer)> LoadProjectWithBugsAsync(Guid userId, string key)

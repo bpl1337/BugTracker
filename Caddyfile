@@ -1,0 +1,24 @@
+{$SITE_ADDRESS::80} {
+	@old path_regexp old /(login|register|bugs|bug|bug-new|plan|reject|submit|verify|members|member-add|no-access|no-projects|project-new|releases|release-add)\.html$
+	redir @old /{re.old.1}{?query}
+	redir / /login
+
+	rewrite /login /pages/auth/login.html
+	rewrite /register /pages/auth/register.html
+	rewrite /bugs /pages/bugs/bugs.html
+	rewrite /bug /pages/bugs/bug.html
+	rewrite /bug-new /pages/bugs/bug-new.html
+	rewrite /plan /pages/bug-actions/plan.html
+	rewrite /reject /pages/bug-actions/reject.html
+	rewrite /submit /pages/bug-actions/submit.html
+	rewrite /verify /pages/bug-actions/verify.html
+	rewrite /members /pages/members/members.html
+	rewrite /member-add /pages/members/member-add.html
+	rewrite /releases /pages/releases/releases.html
+	rewrite /release-add /pages/releases/release-add.html
+	rewrite /no-access /pages/projects/no-access.html
+	rewrite /no-projects /pages/projects/no-projects.html
+	rewrite /project-new /pages/projects/project-new.html
+
+	reverse_proxy app:8080
+}

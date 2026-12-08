@@ -5,3 +5,4 @@
 **/*.user
 .env
 appsettings*.json
+files

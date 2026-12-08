@@ -81,6 +81,49 @@ public class BugsController : ControllerBase
             AttachmentResponse.From(attachment));
     }
 
+    [HttpPost("{code}/plan")]
+    public async Task<IActionResult> Plan(string key, string code, PlanBugRequest request)
+    {
+        await _service.PlanBugAsync(User.GetUserId(), key, code, request.Priority, request.Basis,
+            request.Note, request.Release, request.Deadline, request.AssigneeUserId);
+        return NoContent();
+    }
+
+    [HttpPost("{code}/reject")]
+    public async Task<IActionResult> Reject(string key, string code, RejectBugRequest request)
+    {
+        await _service.RejectBugAsync(User.GetUserId(), key, code, request.Reason, request.DuplicateOf, request.Comment);
+        return NoContent();
+    }
+
+    [HttpPost("{code}/assign")]
+    public async Task<IActionResult> Assign(string key, string code, AssignBugRequest request)
+    {
+        await _service.AssignBugAsync(User.GetUserId(), key, code, request.UserId);
+        return NoContent();
+    }
+
+    [HttpPost("{code}/take")]
+    public async Task<IActionResult> Take(string key, string code)
+    {
+        await _service.TakeBugAsync(User.GetUserId(), key, code);
+        return NoContent();
+    }
+
+    [HttpPost("{code}/submit")]
+    public async Task<IActionResult> Submit(string key, string code, SubmitFixRequest request)
+    {
+        await _service.SubmitFixAsync(User.GetUserId(), key, code, request.Release, request.Links, request.Comment);
+        return NoContent();
+    }
+
+    [HttpPost("{code}/verify")]
+    public async Task<IActionResult> Verify(string key, string code, VerifyFixRequest request)
+    {
+        await _service.VerifyFixAsync(User.GetUserId(), key, code, request.Result, request.Release, request.Reason);
+        return NoContent();
+    }
+
     [HttpGet("{code}/attachments/{id:guid}")]
     public async Task<IActionResult> DownloadAttachment(string key, string code, Guid id)
     {

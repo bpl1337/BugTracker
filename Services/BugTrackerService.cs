@@ -16,6 +16,7 @@ public class BugTrackerService
     private const string UnknownRoleMessage = "Неизвестная роль участника.";
     private const string BugNotFoundMessage = "Баг не найден.";
     private const int CreateBugAttempts = 3;
+    private const int NotificationsLimit = 100;
 
     private readonly AppDbContext _db;
     private readonly AttachmentStorage _storage;
@@ -300,7 +301,7 @@ public class BugTrackerService
 
     public async Task<Comment> AddCommentAsync(Guid userId, string key, string code, string text)
     {
-        var (bug, author) = await LoadBugForChangeAsync(userId, key, code);
+        var (_, bug, author) = await LoadBugForChangeAsync(userId, key, code);
 
         var comment = bug.AddComment(author, text);
         await _db.SaveChangesAsync();
@@ -310,7 +311,7 @@ public class BugTrackerService
     public async Task<Attachment> AddAttachmentAsync(Guid userId, string key, string code,
         AttachmentKind kind, string fileName, long sizeBytes, Stream content)
     {
-        var (bug, membership) = await LoadBugForChangeAsync(userId, key, code);
+        var (_, bug, membership) = await LoadBugForChangeAsync(userId, key, code);
 
         if (membership is not Tester tester)
             throw new ForbiddenException("Прикреплять файлы может только автор бага.");
@@ -347,28 +348,178 @@ public class BugTrackerService
         return (attachment, _storage.Open(attachment.StoragePath));
     }
 
-    private async Task<(Bug Bug, ProjectMembership Membership)> LoadBugForChangeAsync(
+    public async Task PlanBugAsync(Guid userId, string key, string code, BugPriority priority,
+        PriorityBasis basis, string? note, string release, DateOnly deadline, Guid? assigneeUserId)
+    {
+        var (project, bug, membership) = await LoadBugForChangeAsync(userId, key, code);
+
+        if (membership is not Teamlead teamlead)
+            throw new ForbiddenException("Планировать баг может только тимлид проекта.");
+
+        var assignee = assigneeUserId is null ? null : FindDeveloper(project, assigneeUserId.Value);
+
+        bug.Plan(teamlead, priority, basis, note, RequireRelease(project, release), deadline, assignee);
+        await _db.SaveChangesAsync();
+    }
+
+    public async Task RejectBugAsync(Guid userId, string key, string code, RejectionReason reason,
+        string? duplicateOfCode, string? comment)
+    {
+        var (project, bug, membership) = await LoadBugForChangeAsync(userId, key, code);
+
+        if (membership is not Teamlead teamlead)
+            throw new ForbiddenException("Отклонить баг может только тимлид проекта.");
+
+        Bug? original = null;
+        if (!string.IsNullOrWhiteSpace(duplicateOfCode))
+        {
+            var originalNumber = ParseBugNumber(duplicateOfCode, project.Key);
+            original = await LoadTrackedBugAsync(project, originalNumber)
+                ?? throw new NotFoundException("Исходный баг не найден.");
+        }
+
+        bug.Reject(teamlead, reason, original, comment);
+        await _db.SaveChangesAsync();
+    }
+
+    public async Task AssignBugAsync(Guid userId, string key, string code, Guid developerUserId)
+    {
+        var (project, bug, membership) = await LoadBugForChangeAsync(userId, key, code);
+
+        if (membership is not Teamlead teamlead)
+            throw new ForbiddenException("Назначать ответственного может только тимлид проекта.");
+
+        bug.AssignResponsible(teamlead, FindDeveloper(project, developerUserId));
+        await _db.SaveChangesAsync();
+    }
+
+    public async Task TakeBugAsync(Guid userId, string key, string code)
+    {
+        var (_, bug, membership) = await LoadBugForChangeAsync(userId, key, code);
+
+        if (membership is not Developer developer)
+            throw new ForbiddenException("Взять баг в работу может только разработчик проекта.");
+
+        bug.TakeInWork(developer);
+        await _db.SaveChangesAsync();
+    }
+
+    public async Task SubmitFixAsync(Guid userId, string key, string code,
+        string release, List<string> links, string? comment)
+    {
+        var (project, bug, membership) = await LoadBugForChangeAsync(userId, key, code);
+
+        if (membership is not Developer developer)
+            throw new ForbiddenException("Передать исправление может только разработчик проекта.");
+
+        var changes = links
+            .Where(l => !string.IsNullOrWhiteSpace(l))
+            .Select(l => CodeChange.FromInput(l, project.RepositoryUrl))
+            .ToList();
+
+        var urls = changes.Select(c => c.Url).ToList();
+        var existing = await _db.CodeChanges.Where(c => urls.Contains(c.Url)).ToListAsync();
+
+        for (var i = 0; i < changes.Count; i++)
+        {
+            var reused = existing.FirstOrDefault(c => c.Url == changes[i].Url);
+            if (reused is not null)
+                changes[i] = reused;
+        }
+
+        bug.SubmitForReview(developer, RequireRelease(project, release), changes, comment);
+        await _db.SaveChangesAsync();
+    }
+
+    public async Task VerifyFixAsync(Guid userId, string key, string code,
+        VerificationResult result, string? release, string? reason)
+    {
+        var (project, bug, membership) = await LoadBugForChangeAsync(userId, key, code);
+
+        if (membership is not Tester tester)
+            throw new ForbiddenException("Проверять исправление может только тестировщик проекта.");
+
+        bug.Verify(tester, result, FindRelease(project, release), reason);
+        await _db.SaveChangesAsync();
+    }
+
+    public Task<List<Notification>> GetNotificationsAsync(Guid userId, bool unreadOnly)
+    {
+        IQueryable<Notification> query = _db.Notifications
+            .AsNoTracking()
+            .Include(n => n.Bug)
+            .ThenInclude(b => b.Project)
+            .Where(n => n.UserId == userId);
+
+        if (unreadOnly)
+            query = query.Where(n => !n.IsRead);
+
+        return query
+            .OrderByDescending(n => n.CreatedAt)
+            .Take(NotificationsLimit)
+            .ToListAsync();
+    }
+
+    public Task<int> CountUnreadNotificationsAsync(Guid userId)
+    {
+        return _db.Notifications.CountAsync(n => n.UserId == userId && !n.IsRead);
+    }
+
+    public async Task MarkNotificationReadAsync(Guid userId, Guid notificationId)
+    {
+        var notification = await _db.Notifications
+            .FirstOrDefaultAsync(n => n.Id == notificationId && n.UserId == userId)
+            ?? throw new NotFoundException("Уведомление не найдено.");
+
+        notification.MarkRead();
+        await _db.SaveChangesAsync();
+    }
+
+    public async Task MarkAllNotificationsReadAsync(Guid userId)
+    {
+        var unread = await _db.Notifications
+            .Where(n => n.UserId == userId && !n.IsRead)
+            .ToListAsync();
+
+        foreach (var notification in unread)
+            notification.MarkRead();
+
+        await _db.SaveChangesAsync();
+    }
+
+    private async Task<(Project Project, Bug Bug, ProjectMembership Membership)> LoadBugForChangeAsync(
         Guid userId, string key, string code)
     {
         var normalizedKey = Project.NormalizeKey(key);
 
         var project = await _db.Projects
-            .Include(p => p.Memberships.Where(m => m.UserId == userId && m.IsActive))
+            .Include(p => p.Memberships.Where(m => m.IsActive))
             .ThenInclude(m => m.User)
+            .Include(p => p.Releases)
             .FirstOrDefaultAsync(p => p.Key == normalizedKey)
             ?? throw new NotFoundException("Проект не найден.");
 
-        var membership = project.Memberships.FirstOrDefault()
+        var membership = project.Memberships.FirstOrDefault(m => m.UserId == userId)
             ?? throw new ForbiddenException("Нет доступа к проекту.");
 
         var number = ParseBugNumber(code, project.Key);
 
-        var bug = await _db.Bugs
-            .Include(b => b.Author)
-            .FirstOrDefaultAsync(b => b.ProjectId == project.Id && b.Number == number)
+        var bug = await LoadTrackedBugAsync(project, number)
             ?? throw new NotFoundException(BugNotFoundMessage);
 
-        return (bug, membership);
+        return (project, bug, membership);
+    }
+
+    private Task<Bug?> LoadTrackedBugAsync(Project project, int number)
+    {
+        return _db.Bugs
+            .Include(b => b.Author).ThenInclude(a => a.User)
+            .Include(b => b.Assignee).ThenInclude(a => a!.User)
+            .Include(b => b.PlannedIn)
+            .Include(b => b.FixedIn)
+            .Include(b => b.CodeChanges)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(b => b.ProjectId == project.Id && b.Number == number);
     }
 
     private async Task<(Project Project, ProjectMembership Viewer)> LoadProjectWithBugsAsync(Guid userId, string key)
@@ -401,6 +552,20 @@ public class BugTrackerService
         var trimmed = version.Trim();
         return project.Releases.FirstOrDefault(r => r.Version == trimmed)
             ?? throw new DomainException($"Релиз {trimmed} не найден в проекте.");
+    }
+
+    private static Release RequireRelease(Project project, string? version)
+    {
+        if (string.IsNullOrWhiteSpace(version))
+            throw new DomainException("Укажите релиз.");
+
+        return FindRelease(project, version)!;
+    }
+
+    private static Developer FindDeveloper(Project project, Guid userId)
+    {
+        return project.Memberships.OfType<Developer>().FirstOrDefault(m => m.UserId == userId)
+            ?? throw new DomainException("Ответственным можно назначить только действующего разработчика этого проекта.");
     }
 
     private static int ParseBugNumber(string code, string projectKey)

@@ -398,6 +398,8 @@ public class Bug
             Record(by, nameof(Status), oldStatus.ToString(), BugStatus.Closed.ToString());
 
             var recipients = new List<ProjectMembership>();
+            if (Assignee is not null)
+                recipients.Add(Assignee);
             if (Project?.Teamlead is not null)
                 recipients.Add(Project.Teamlead);
             if (!IsSameMember(Author, by))

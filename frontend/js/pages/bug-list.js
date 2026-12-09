@@ -16,7 +16,15 @@ class BugListPage {
   }
 
   async load() {
-    const list = await getBugs();
+    let list;
+    try {
+      list = await getBugs();
+    } catch (error) {
+      document.querySelector('#bug-summary').textContent = '';
+      this.emptyRow.firstElementChild.textContent = `Не удалось загрузить баги: ${error.message}`;
+      this.emptyRow.classList.remove('is-hidden');
+      return;
+    }
     this.me = (await getCurrentUser()).fullName;
     this.renderRows(list);
     this.updateCounts(list);

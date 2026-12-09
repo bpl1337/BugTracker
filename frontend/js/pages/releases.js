@@ -24,7 +24,15 @@ class ReleasesPage {
       this.banner.classList.remove('is-hidden');
     }
 
-    const releases = await getReleases();
+    let releases;
+    try {
+      releases = await getReleases();
+    } catch (error) {
+      const empty = document.querySelector('#no-releases');
+      empty.firstElementChild.textContent = `Не удалось загрузить релизы: ${error.message}`;
+      empty.classList.remove('is-hidden');
+      return;
+    }
     releases.forEach((release) => this.renderRow(release));
     this.count.textContent = releases.length;
     document.querySelector('#no-releases').classList.toggle('is-hidden', releases.length > 0);

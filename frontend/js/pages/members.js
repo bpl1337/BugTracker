@@ -9,9 +9,24 @@ class MembersPage {
 
   async load() {
     this.me = await getCurrentUser();
-    const members = await getMembers();
+    let members;
+    try {
+      members = await getMembers();
+    } catch (error) {
+      this.showError(`Не удалось загрузить участников: ${error.message}`);
+      return;
+    }
     members.forEach((member) => this.renderRow(member));
     this.count.textContent = members.length;
+  }
+
+  showError(text) {
+    const row = document.createElement('tr');
+    const cell = document.createElement('td');
+    cell.colSpan = 3;
+    cell.textContent = text;
+    row.append(cell);
+    this.rows.append(row);
   }
 
   renderRow(member) {

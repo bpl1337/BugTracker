@@ -4,6 +4,11 @@ class Header {
     this.user = this.bar.querySelector('.user');
 
     this.buildMenu();
+    this.bell = this.bar.querySelector('.bell');
+    if (this.bell) {
+      this.buildBellMenu();
+      this.bell.addEventListener('click', (e) => this.toggleBell(e));
+    }
     this.user.title = 'Меню пользователя';
     this.user.setAttribute('aria-haspopup', 'menu');
     this.user.setAttribute('aria-expanded', 'false');
@@ -13,10 +18,14 @@ class Header {
       if (!this.menu.contains(e.target)) {
         this.closeMenu();
       }
+      if (this.bellMenu && !this.bellMenu.contains(e.target)) {
+        this.closeBell();
+      }
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         this.closeMenu();
+        this.closeBell();
       }
     });
 
@@ -50,6 +59,7 @@ class Header {
     e.preventDefault();
     e.stopPropagation();
     if (this.menu.classList.contains('is-hidden')) {
+      this.closeBell();
       this.menu.classList.remove('is-hidden');
       this.user.setAttribute('aria-expanded', 'true');
     } else {
@@ -60,6 +70,60 @@ class Header {
   closeMenu() {
     this.menu.classList.add('is-hidden');
     this.user.setAttribute('aria-expanded', 'false');
+  }
+
+  buildBellMenu() {
+    this.bellMenu = document.createElement('div');
+    this.bellMenu.className = 'user-menu notif-menu is-hidden';
+    this.bellMenu.setAttribute('role', 'menu');
+    this.bell.setAttribute('aria-haspopup', 'menu');
+    this.bell.setAttribute('aria-expanded', 'false');
+    this.bar.append(this.bellMenu);
+  }
+
+  async toggleBell(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!this.bellMenu.classList.contains('is-hidden')) {
+      this.closeBell();
+      return;
+    }
+    this.closeMenu();
+    this.bellMenu.classList.remove('is-hidden');
+    this.bell.setAttribute('aria-expanded', 'true');
+    this.renderNotifications(await getNotifications());
+  }
+
+  closeBell() {
+    if (this.bellMenu) {
+      this.bellMenu.classList.add('is-hidden');
+      this.bell.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  renderNotifications(list) {
+    this.bellMenu.replaceChildren();
+    if (list.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'notif-empty';
+      empty.textContent = 'Уведомлений нет';
+      this.bellMenu.append(empty);
+      return;
+    }
+    list.forEach((item) => {
+      const link = document.createElement('a');
+      link.className = item.isRead ? 'notif' : 'notif unread';
+      link.href = `/pages/bugs/bug.html?id=${encodeURIComponent(item.bugCode)}`;
+      link.setAttribute('role', 'menuitem');
+      const text = document.createElement('div');
+      text.textContent = item.text;
+      const when = document.createElement('div');
+      when.className = 'when';
+      when.textContent = item.when;
+      link.append(text, when);
+      link.addEventListener('click', () => setStoredProjectKey(item.projectKey));
+      this.bellMenu.append(link);
+    });
   }
 
   async load() {

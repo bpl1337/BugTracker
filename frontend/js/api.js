@@ -345,6 +345,21 @@ async function getUnreadCount() {
   return result.ok ? result.data.count : 0;
 }
 
+async function getNotifications() {
+  const result = await authorizedRequest('GET', '/api/notifications');
+  if (!result.ok) {
+    return [];
+  }
+  return result.data.map((item) => ({
+    id: item.id,
+    text: item.text,
+    when: formatMoment(item.createdAt),
+    isRead: item.isRead,
+    projectKey: item.projectKey,
+    bugCode: item.bugCode
+  }));
+}
+
 const serverStatuses = { InReview: 'Review', NeedsRework: 'Rework' };
 const clientStatuses = { Review: 'InReview', Rework: 'NeedsRework' };
 

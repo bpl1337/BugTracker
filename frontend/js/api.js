@@ -518,6 +518,8 @@ function mapBugDetails(data, projectKey) {
     author: data.author,
     createdAt: formatMoment(data.createdAt),
     basis: basisText(data.priorityBasis, data.priorityNote),
+    priorityBasis: data.priorityBasis || null,
+    priorityNote: data.priorityNote || '',
     planRelease: data.plannedIn || null,
     deadline: isoToDisplay(data.deadline),
     fixRelease: data.fixedIn || null,

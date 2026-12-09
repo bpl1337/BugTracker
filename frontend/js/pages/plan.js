@@ -10,6 +10,7 @@ class PlanPage {
     this.deadlineMsg = document.querySelector('#dl-msg');
     this.assignee = document.querySelector('#who');
     this.button = document.querySelector('#plan-save');
+    this.error = document.querySelector('#plan-error');
 
     this.priority.addEventListener('change', () => this.suggest());
     this.deadline.addEventListener('input', () => this.clearDeadlineError('Формат: ДД.ММ.ГГГГ'));
@@ -36,6 +37,10 @@ class PlanPage {
     this.assignee.value = current ? current.userId : '';
 
     this.priority.value = bug.priority;
+    if (bug.priorityBasis) {
+      this.basis.value = bug.priorityBasis;
+      this.note.value = bug.priorityNote;
+    }
     if (bug.deadline) {
       this.deadline.value = bug.deadline;
       this.clearDeadlineError('Формат: ДД.ММ.ГГГГ');
@@ -64,6 +69,7 @@ class PlanPage {
 
   async save(e) {
     e.preventDefault();
+    this.error.classList.add('is-hidden');
     const result = await planBug(this.bugCode, {
       priority: this.priority.value,
       basis: this.basis.value,
@@ -80,16 +86,16 @@ class PlanPage {
 
     if (result === 'note-required') {
       showFieldError(this.note.closest('.field'), 'Напишите пояснение: выбрано основание «Другое».');
-    } else {
-      let text = 'Введите дату в формате ДД.ММ.ГГГГ, например 08.10.2026.';
-      if (result !== 'deadline-format') {
-        text = result;
-      }
+      this.button.classList.add('disabled');
+    } else if (result === 'deadline-format') {
       this.deadlineField.classList.add('error');
       this.deadlineMsg.className = 'err';
-      this.deadlineMsg.textContent = text;
+      this.deadlineMsg.textContent = 'Введите дату в формате ДД.ММ.ГГГГ, например 08.10.2026.';
+      this.button.classList.add('disabled');
+    } else {
+      this.error.textContent = result;
+      this.error.classList.remove('is-hidden');
     }
-    this.button.classList.add('disabled');
   }
 }
 

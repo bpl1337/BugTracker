@@ -5,7 +5,6 @@ class SubmitPage {
     this.linksField = document.querySelector('#mr-field');
     this.bar = this.linksField.querySelector('.mrbar');
     this.addLink = this.bar.querySelector('a');
-    this.recent = this.bar.querySelectorAll('.chips a');
     this.comment = document.querySelector('#cm');
     this.warn = document.querySelector('#submit-warn');
     this.warnText = this.warn ? this.warn.textContent : 'Без релиза и хотя бы одной ссылки отправить нельзя';
@@ -16,12 +15,6 @@ class SubmitPage {
     this.addLink.addEventListener('click', (e) => {
       e.preventDefault();
       this.addRow('').querySelector('input').focus();
-    });
-    this.recent.forEach((chip) => {
-      chip.addEventListener('click', (e) => {
-        e.preventDefault();
-        this.useRecent(chip.textContent);
-      });
     });
     this.release.addEventListener('change', () => this.updateWarn());
     this.button.addEventListener('click', (e) => this.submit(e));

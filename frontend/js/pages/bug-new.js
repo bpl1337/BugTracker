@@ -20,6 +20,7 @@ class BugNewPage {
     this.similarTimer = null;
     this.errorText = this.errorBox.textContent;
     this.loadReleases();
+    this.updatePriority();
   }
 
   async loadReleases() {
@@ -58,6 +59,10 @@ class BugNewPage {
 
   async submit(e) {
     e.preventDefault();
+    if (this.createdCode) {
+      location.href = `bug.html?id=${encodeURIComponent(this.createdCode)}&created=1`;
+      return;
+    }
     let hasEmpty = false;
 
     this.fields.forEach((input) => {
@@ -98,6 +103,13 @@ class BugNewPage {
     if (typeof bug === 'string') {
       this.errorBox.textContent = bug;
       this.errorBox.classList.remove('is-hidden');
+      return;
+    }
+    if (bug.attachmentErrors.length > 0) {
+      this.createdCode = bug.code;
+      this.errorBox.textContent = `Баг ${bug.code} создан, но файлы не загрузились: ${bug.attachmentErrors.join('; ')}`;
+      this.errorBox.classList.remove('is-hidden');
+      this.button.textContent = 'Открыть баг';
       return;
     }
     location.href = `bug.html?id=${encodeURIComponent(bug.code)}&created=1`;

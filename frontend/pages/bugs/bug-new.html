@@ -30,34 +30,31 @@
       <div class="field">
         <label for="title">Заголовок<span class="req">*</span></label>
         <div class="u-row-center">
-          <input class="input" id="title" type="text" value="Не работает кнопка «Подтвердить заказ»">
-          <a class="similar" id="similar-chip" href="bug.html?id=B9">Похоже: B9</a>
+          <input class="input" id="title" type="text">
+          <a class="similar is-hidden" id="similar-chip" href="#"></a>
         </div>
-        <div class="hint" id="similar-hint">B9 «Кнопка оплаты не активна» уже закрыт. Проверьте, не дубликат ли это.</div>
+        <div class="hint is-hidden" id="similar-hint"></div>
       </div>
 
       <div class="field">
         <label for="desc">Описание<span class="req">*</span></label>
-        <textarea class="textarea u-minh-84" id="desc">На шаге оформления заказа кнопка «Подтвердить заказ» не реагирует на нажатие. Заказ не создаётся, ошибок в интерфейсе нет. В консоли — TypeError в обработчике формы.</textarea>
+        <textarea class="textarea u-minh-84" id="desc"></textarea>
       </div>
 
       <div class="field" id="steps-field">
         <div class="label">Шаги воспроизведения<span class="req">*</span></div>
-        <div class="step-row"><span class="num">1</span><input class="input" type="text" value="Добавить любой товар в корзину"></div>
-        <div class="step-row"><span class="num">2</span><input class="input" type="text" value="Перейти к оформлению заказа"></div>
-        <div class="step-row"><span class="num">3</span><input class="input" type="text" value="Заполнить адрес доставки"></div>
-        <div class="step-row"><span class="num">4</span><input class="input" type="text" value="Нажать «Подтвердить заказ»"></div>
+        <div class="step-row"><span class="num">1</span><input class="input" type="text"></div>
         <a class="add-step" id="add-step" href="#">+ Добавить шаг</a>
       </div>
 
       <div class="row">
         <div class="field">
           <label for="exp">Ожидаемый результат<span class="req">*</span></label>
-          <textarea class="textarea u-minh-84" id="exp">Заказ создан, открыта страница «Спасибо за заказ», на почту пришло письмо.</textarea>
+          <textarea class="textarea u-minh-84" id="exp"></textarea>
         </div>
         <div class="field">
           <label for="act">Фактический результат<span class="req">*</span></label>
-          <textarea class="textarea u-minh-84" id="act">Ничего не происходит, пользователь остаётся на шаге оформления.</textarea>
+          <textarea class="textarea u-minh-84" id="act"></textarea>
         </div>
       </div>
 

@@ -180,3 +180,12 @@
   font-size: 14px;
   color: var(--ink-2);
 }
+
+.notif-menu .notif-read-all {
+  display: block;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line-2);
+  font-size: 13px;
+  text-align: right;
+  text-decoration: none;
+}

@@ -110,6 +110,14 @@ class Header {
       this.bellMenu.append(empty);
       return;
     }
+    if (list.some((item) => !item.isRead)) {
+      const readAll = document.createElement('a');
+      readAll.className = 'notif-read-all';
+      readAll.href = '#';
+      readAll.textContent = 'Прочитать все';
+      readAll.addEventListener('click', (e) => this.readAll(e, list));
+      this.bellMenu.append(readAll);
+    }
     list.forEach((item) => {
       const link = document.createElement('a');
       link.className = item.isRead ? 'notif' : 'notif unread';
@@ -121,9 +129,35 @@ class Header {
       when.className = 'when';
       when.textContent = item.when;
       link.append(text, when);
-      link.addEventListener('click', () => setStoredProjectKey(item.projectKey));
+      link.addEventListener('click', (e) => this.openNotification(e, item, link.href));
       this.bellMenu.append(link);
     });
+  }
+
+  async openNotification(e, item, url) {
+    e.preventDefault();
+    setStoredProjectKey(item.projectKey);
+    if (!item.isRead) {
+      await markNotificationRead(item.id);
+    }
+    location.href = url;
+  }
+
+  async readAll(e, list) {
+    e.preventDefault();
+    if (await markAllNotificationsRead()) {
+      list.forEach((item) => { item.isRead = true; });
+      this.setBellCount(0);
+      this.renderNotifications(list);
+    }
+  }
+
+  setBellCount(count) {
+    const bell = this.bar.querySelector('.bell .count');
+    if (bell) {
+      bell.textContent = count;
+      bell.classList.toggle('is-hidden', count === 0);
+    }
   }
 
   async load() {
@@ -152,11 +186,8 @@ class Header {
       this.setCount(tabs, 'members.html', counts.members);
     }
 
-    const bell = this.bar.querySelector('.bell .count');
-    if (bell) {
-      const unread = await getUnreadCount();
-      bell.textContent = unread;
-      bell.classList.toggle('is-hidden', unread === 0);
+    if (this.bell) {
+      this.setBellCount(await getUnreadCount());
     }
   }
 

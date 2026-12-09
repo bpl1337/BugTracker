@@ -360,6 +360,15 @@ async function getNotifications() {
   }));
 }
 
+async function markNotificationRead(id) {
+  await authorizedRequest('POST', `/api/notifications/${id}/read`);
+}
+
+async function markAllNotificationsRead() {
+  const result = await authorizedRequest('POST', '/api/notifications/read-all');
+  return result.ok;
+}
+
 const serverStatuses = { InReview: 'Review', NeedsRework: 'Rework' };
 const clientStatuses = { Review: 'InReview', Rework: 'NeedsRework' };
 

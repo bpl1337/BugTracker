@@ -680,7 +680,7 @@ async function rejectBug(bugCode, reject) {
   if (reject.reason === 'Duplicate' && reject.duplicateOf === '') {
     return 'duplicate-required';
   }
-  if (reject.reason !== 'Duplicate' && reject.comment === '') {
+  if (reject.reason === 'Other' && reject.comment === '') {
     return 'comment-required';
   }
   return postBugAction(bugCode, 'reject', {

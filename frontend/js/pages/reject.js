@@ -6,6 +6,8 @@ class RejectPage {
     this.duplicateField = document.querySelector('#dup-field');
     this.duplicateHint = document.querySelector('#dup-hint');
     this.comment = document.querySelector('#cm');
+    this.commentRequired = document.querySelector('#cm-req');
+    this.note = document.querySelector('#reject-note');
     this.button = document.querySelector('#reject-btn');
 
     this.reason.addEventListener('change', () => this.updateFields());
@@ -27,6 +29,7 @@ class RejectPage {
     const best = similar.find((item) => item.code !== bug.code);
     this.duplicate.value = best ? best.code : '';
     this.comment.value = '';
+    this.note.textContent = `Баг перейдёт в статус «Отклонён». ${bug.author} (автор) получит уведомление.`;
     this.updateFields();
   }
 
@@ -36,6 +39,7 @@ class RejectPage {
     } else {
       this.duplicateField.classList.add('is-hidden');
     }
+    this.commentRequired.classList.toggle('is-hidden', this.reason.value !== 'Other');
 
     if (this.duplicate.value === '') {
       this.duplicateHint.classList.add('is-hidden');
@@ -65,6 +69,8 @@ class RejectPage {
       showFieldError(this.duplicateField, 'Выберите баг, дубликатом которого является этот.');
     } else if (result === 'comment-required') {
       showFieldError(this.comment.closest('.field'), 'Напишите комментарий: автор должен понять причину.');
+    } else if (this.reason.value === 'Duplicate') {
+      showFieldError(this.duplicateField, result);
     } else {
       showFieldError(this.comment.closest('.field'), result);
     }

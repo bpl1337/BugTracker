@@ -189,3 +189,36 @@
   text-align: right;
   text-decoration: none;
 }
+
+.project-menu {
+  left: 150px;
+  right: auto;
+  min-width: 240px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.project-menu .project-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line-2);
+  font-size: 14px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.project-menu .project-item:hover {
+  background: #f7f8fa;
+}
+
+.project-menu .project-item.current {
+  font-weight: 600;
+}
+
+.project-menu .project-item.create {
+  border-bottom: 0;
+  color: var(--ink-2);
+}

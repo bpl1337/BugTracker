@@ -80,14 +80,6 @@ function formatFileSize(size) {
   return `${(size / 1024 / 1024).toFixed(1)} МБ`;
 }
 
-async function getToday() {
-  const result = await authorizedRequest('GET', '/api/today');
-  if (!result.ok) {
-    throw new Error(result.error);
-  }
-  return isoToDisplay(result.data.today);
-}
-
 async function suggestDeadline(priority) {
   const result = await authorizedRequest('GET', `/api/suggestions/deadline?priority=${encodeURIComponent(priority)}`);
   if (!result.ok) {
@@ -222,12 +214,6 @@ function getCurrentUser() {
 }
 
 async function registerUser(name, surname, email, password) {
-  if (!surname) {
-    return 'surname-required';
-  }
-  if (password.length < 6) {
-    return 'short-password';
-  }
   const result = await apiRequest('POST', '/api/account/register', {
     name: name,
     surname: surname,
@@ -239,9 +225,6 @@ async function registerUser(name, surname, email, password) {
     currentProjectPromise = null;
     setStoredProjectKey(null);
     return 'registered';
-  }
-  if (result.error === 'Пользователь с такой почтой уже зарегистрирован.') {
-    return 'exists';
   }
   return result.error;
 }
@@ -292,6 +275,14 @@ async function loadCurrentProject() {
   throw new Error(result.error);
 }
 
+async function getProjects() {
+  const result = await authorizedRequest('GET', '/api/projects');
+  if (!result.ok) {
+    throw new Error(result.error);
+  }
+  return result.data.map(mapProject);
+}
+
 function getCurrentProject() {
   if (!currentProjectPromise) {
     currentProjectPromise = loadCurrentProject().catch((e) => {
@@ -337,10 +328,21 @@ async function createProject(name, key, repositoryUrl, description) {
 }
 
 async function getCounts() {
+  const project = await getProject();
+  const base = `/api/projects/${encodeURIComponent(project.key)}`;
+  const results = await Promise.all([
+    authorizedRequest('GET', `${base}/bugs`),
+    authorizedRequest('GET', `${base}/releases`),
+    authorizedRequest('GET', `${base}/members`)
+  ]);
+  const failed = results.find((result) => !result.ok);
+  if (failed) {
+    throw new Error(failed.error);
+  }
   return {
-    bugs: (await getBugs()).length,
-    releases: (await getReleases()).length,
-    members: (await getMembers()).length
+    bugs: results[0].data.length,
+    releases: results[1].data.length,
+    members: results[2].data.length
   };
 }
 
@@ -365,7 +367,8 @@ async function getNotifications() {
 }
 
 async function markNotificationRead(id) {
-  await authorizedRequest('POST', `/api/notifications/${id}/read`);
+  const result = await authorizedRequest('POST', `/api/notifications/${encodeURIComponent(id)}/read`);
+  return result.ok;
 }
 
 async function markAllNotificationsRead() {
@@ -374,14 +377,9 @@ async function markAllNotificationsRead() {
 }
 
 const serverStatuses = { InReview: 'Review', NeedsRework: 'Rework' };
-const clientStatuses = { Review: 'InReview', Rework: 'NeedsRework' };
 
 function toClientStatus(status) {
   return serverStatuses[status] || status;
-}
-
-function toServerStatus(status) {
-  return clientStatuses[status] || status;
 }
 
 const basisTexts = {
@@ -396,7 +394,7 @@ const rejectionTexts = {
   Other: 'Не является багом'
 };
 
-const codeChangeTexts = { MergeRequest: 'Merge request', Commit: 'Коммит' };
+const codeChangeTexts = { MergeRequest: 'MR', Commit: 'Коммит' };
 
 function statusText(status) {
   const known = statuses[toClientStatus(status)];
@@ -545,8 +543,7 @@ function mapBugDetails(data, projectKey) {
     links: (data.codeChanges || []).map((change) => ({
       id: change.url,
       label: codeChangeLabel(change),
-      title: codeChangeTexts[change.kind] || change.kind,
-      state: status === 'Closed' ? 'merged' : 'open'
+      title: codeChangeTexts[change.kind] || change.kind
     })),
     comments: (data.comments || []).map(mapComment),
     history: history.map((item) => ({ when: formatStamp(item.changedAt), text: historyText(item) })),
@@ -619,6 +616,9 @@ async function checkAttachment(fileName, sizeBytes) {
   const extension = fileName.split('.').pop().toLowerCase();
   if (!allowed.includes(extension)) {
     return 'bad-type';
+  }
+  if (sizeBytes === 0) {
+    return 'empty';
   }
   if (sizeBytes > 10 * 1024 * 1024) {
     return 'too-big';
@@ -813,6 +813,12 @@ async function getReleases() {
       fixed: fixed.length === 0 ? '—' : `${fixed.length} (${fixed.map((bug) => bug.code).join(', ')})`
     };
   });
+}
+
+async function releaseVersion(version) {
+  const project = await getProject();
+  const result = await authorizedRequest('POST', `/api/projects/${encodeURIComponent(project.key)}/releases/${encodeURIComponent(version)}/release`);
+  return result.ok ? 'released' : result.error;
 }
 
 async function addRelease(version, date) {

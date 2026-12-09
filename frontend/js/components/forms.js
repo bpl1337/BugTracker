@@ -43,6 +43,27 @@ async function releaseOptions(onlyPlanned) {
 
 let leavingPage = false;
 
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) {
+    leavingPage = false;
+    document.querySelectorAll('.btn.busy').forEach((button) => {
+      button.classList.remove('busy');
+      button.removeAttribute('aria-busy');
+    });
+  }
+});
+
+function submitOnEnter(inputs, button) {
+  inputs.forEach((input) => {
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        button.click();
+      }
+    });
+  });
+}
+
 function leavePage(url) {
   leavingPage = true;
   location.href = url;

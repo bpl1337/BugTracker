@@ -8,10 +8,10 @@ class MembersPage {
   }
 
   async load() {
-    this.me = await getCurrentUser();
-    document.querySelector('#member-add').classList.toggle('is-hidden', this.me.role !== 'lead');
     let members;
     try {
+      this.me = await getCurrentUser();
+      document.querySelector('#member-add').classList.toggle('is-hidden', this.me.role !== 'lead');
       members = await getMembers();
     } catch (error) {
       this.showError(`Не удалось загрузить участников: ${error.message}`);
@@ -39,7 +39,7 @@ class MembersPage {
       <td></td>
     `;
     row.querySelector('.person span').textContent = member.name[0].toUpperCase();
-    row.querySelector('b').textContent = member.name;
+    row.querySelector('b').textContent = `${member.name} ${member.surname}`;
     row.querySelector('.em').textContent = member.email;
 
     if (member.role === 'lead') {

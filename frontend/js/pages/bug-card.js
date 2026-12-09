@@ -1,6 +1,7 @@
 const cardStates = {
   New: {
     note: 'Тимлид разбирает баг: планирует исправление или отклоняет',
+    mine: 'Запланируйте исправление или отклоните баг',
     actions: [
       { text: 'Запланировать', who: 'тимлид', allow: 'Plan', page: '../bug-actions/plan.html' },
       { text: 'Отклонить', who: 'тимлид', allow: 'Reject', page: '../bug-actions/reject.html', css: 'danger' }
@@ -8,18 +9,22 @@ const cardStates = {
   },
   Planned: {
     note: 'Исправление запланировано, разработчик может взять баг в работу',
+    mine: 'Возьмите баг в работу, когда начнёте исправление',
     actions: [{ text: 'Взять в работу', who: 'разработчик', allow: 'TakeInWork', take: true }]
   },
   InProgress: {
-    note: 'Для передачи нужны релиз исправления и ссылка на MR',
+    note: 'Разработчик исправляет баг',
+    mine: 'Для передачи нужны релиз исправления и ссылка на MR',
     actions: [{ text: 'На проверку', who: 'разработчик', allow: 'SubmitForReview', page: '../bug-actions/submit.html' }]
   },
   Review: {
     note: 'Тестировщик проверяет исправление',
+    mine: 'Проверьте исправление и укажите результат',
     actions: [{ text: 'Результат проверки', who: 'тестировщик', allow: 'Verify', page: '../bug-actions/verify.html' }]
   },
   Rework: {
-    note: 'Исправьте замечание и снова передайте на проверку',
+    note: 'Баг возвращён разработчику на доработку',
+    mine: 'Исправьте замечание и снова передайте на проверку',
     actions: [{ text: 'На проверку', who: 'разработчик', allow: 'SubmitForReview', page: '../bug-actions/submit.html' }]
   },
   Rejected: { note: 'Баг отклонён, статус больше не меняется', actions: [] },
@@ -124,7 +129,8 @@ class BugCardPage {
       bar.append(this.wrapAction(comment, 'все'));
     }
     this.form.classList.toggle('is-hidden', !allowed.includes('AddComment'));
-    bar.append(el('span', 'note', state.note));
+    const canAct = state.actions.some((action) => allowed.includes(action.allow));
+    bar.append(el('span', 'note', canAct && state.mine ? state.mine : state.note));
   }
 
   assignControl() {
@@ -206,11 +212,14 @@ class BugCardPage {
       const tile = el('div', 'file-tile');
       const thumb = el('div', 'thumb');
       if (/\.(png|jpe?g)$/i.test(file.name)) {
-        const fake = el('div', 'fake');
-        fake.innerHTML = '<i class="u-w-70"></i><i></i><i class="u-w-45"></i><i class="btnbar"></i>';
-        thumb.append(fake);
+        thumb.classList.add('image');
+        const image = el('img');
+        image.src = file.url;
+        image.alt = file.name;
+        image.loading = 'lazy';
+        thumb.append(image);
       } else {
-        thumb.append(el('span', 'red', 'LOG'));
+        thumb.append(el('span', 'red', file.name.split('.').pop().toUpperCase()));
       }
       const meta = el('div', 'meta');
       const fileLink = el('a', '', file.name);
@@ -238,7 +247,7 @@ class BugCardPage {
       } else {
         id.append(link.label);
       }
-      row.append(id, el('span', 'ttl', link.title), el('span', 'state', link.state), el('span', 'who', bug.assignee || ''));
+      row.append(id, el('span', 'ttl', link.title));
       return row;
     });
     if (links.length === 0) {
@@ -311,7 +320,7 @@ class BugCardPage {
     const body = el('div', 'body');
     const head = el('div', 'hd');
     head.append(el('b', '', comment.author), `${role ? role + ', ' : ''}${comment.when}`);
-    body.append(head, comment.text);
+    body.append(head, el('div', 'text', comment.text));
     box.append(body);
     return box;
   }
@@ -367,8 +376,12 @@ class BugCardPage {
       this.clearError();
       this.textarea.value = '';
       this.updateButton();
-      this.bug = await getBug(this.bugCode);
-      this.renderComments();
+      try {
+        this.bug = await getBug(this.bugCode);
+        this.renderComments();
+      } catch (error) {
+        this.showError(`Комментарий добавлен, но карточку не удалось обновить: ${error.message}`);
+      }
     });
   }
 

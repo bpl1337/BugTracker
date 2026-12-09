@@ -27,25 +27,27 @@ class MemberAddPage {
 
   async add(e) {
     e.preventDefault();
-    const role = document.querySelector('.option[data-role].checked').dataset.role;
-    const result = await addMember(this.email.value.trim(), role);
+    await runBusy(this.button, async () => {
+      const role = document.querySelector('.option[data-role].checked').dataset.role;
+      const result = await addMember(this.email.value.trim(), role);
 
-    if (result === 'added') {
-      const roleName = document.querySelector('.option[data-role].checked').textContent.trim();
-      this.banner.textContent = `Участник добавлен. Роль: ${roleName}.`;
-      this.banner.classList.remove('is-hidden');
-      this.email.value = '';
-      document.querySelector('.modal-bg').contentWindow.location.reload();
-      return;
-    }
+      if (result === 'added') {
+        const roleName = document.querySelector('.option[data-role].checked').textContent.trim();
+        this.banner.textContent = `Участник добавлен. Роль: ${roleName}.`;
+        this.banner.classList.remove('is-hidden');
+        this.email.value = '';
+        document.querySelector('.modal-bg').contentWindow.location.reload();
+        return;
+      }
 
-    if (result === 'exists') {
-      this.error.textContent = 'Этот пользователь уже участник проекта.';
-    } else {
-      this.error.textContent = result;
-    }
-    this.field.classList.add('error');
-    this.error.classList.remove('is-hidden');
+      if (result === 'exists') {
+        this.error.textContent = 'Этот пользователь уже участник проекта.';
+      } else {
+        this.error.textContent = result;
+      }
+      this.field.classList.add('error');
+      this.error.classList.remove('is-hidden');
+    });
   }
 }
 

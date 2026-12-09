@@ -9,6 +9,11 @@ class Header {
       this.buildBellMenu();
       this.bell.addEventListener('click', (e) => this.toggleBell(e));
     }
+    this.project = this.bar.querySelector('.project');
+    if (this.project) {
+      this.buildProjectMenu();
+      this.project.addEventListener('click', (e) => this.toggleProjects(e));
+    }
     this.user.title = 'Меню пользователя';
     this.user.setAttribute('aria-haspopup', 'menu');
     this.user.setAttribute('aria-expanded', 'false');
@@ -21,11 +26,15 @@ class Header {
       if (this.bellMenu && !this.bellMenu.contains(e.target)) {
         this.closeBell();
       }
+      if (this.projectMenu && !this.projectMenu.contains(e.target)) {
+        this.closeProjects();
+      }
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         this.closeMenu();
         this.closeBell();
+        this.closeProjects();
       }
     });
 
@@ -60,6 +69,7 @@ class Header {
     e.stopPropagation();
     if (this.menu.classList.contains('is-hidden')) {
       this.closeBell();
+      this.closeProjects();
       this.menu.classList.remove('is-hidden');
       this.user.setAttribute('aria-expanded', 'true');
     } else {
@@ -70,6 +80,69 @@ class Header {
   closeMenu() {
     this.menu.classList.add('is-hidden');
     this.user.setAttribute('aria-expanded', 'false');
+  }
+
+  buildProjectMenu() {
+    this.projectMenu = document.createElement('div');
+    this.projectMenu.className = 'user-menu project-menu is-hidden';
+    this.projectMenu.setAttribute('role', 'menu');
+    this.project.title = 'Сменить проект';
+    this.project.setAttribute('aria-haspopup', 'menu');
+    this.project.setAttribute('aria-expanded', 'false');
+    this.bar.append(this.projectMenu);
+  }
+
+  async toggleProjects(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!this.projectMenu.classList.contains('is-hidden')) {
+      this.closeProjects();
+      return;
+    }
+    this.closeMenu();
+    this.closeBell();
+    this.projectMenu.classList.remove('is-hidden');
+    this.project.setAttribute('aria-expanded', 'true');
+    try {
+      this.renderProjects(await getProjects());
+    } catch (error) {
+      const empty = document.createElement('div');
+      empty.className = 'notif-empty';
+      empty.textContent = 'Не удалось загрузить проекты';
+      this.projectMenu.replaceChildren(empty);
+    }
+  }
+
+  closeProjects() {
+    if (this.projectMenu) {
+      this.projectMenu.classList.add('is-hidden');
+      this.project.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  renderProjects(list) {
+    const current = getStoredProjectKey();
+    this.projectMenu.replaceChildren();
+    list.forEach((project) => {
+      const link = document.createElement('a');
+      link.className = project.key === current ? 'project-item current' : 'project-item';
+      link.href = '/pages/bugs/bugs.html';
+      link.setAttribute('role', 'menuitem');
+      const name = document.createElement('span');
+      name.textContent = project.name;
+      const key = document.createElement('span');
+      key.className = 'keybox';
+      key.textContent = project.key;
+      link.append(name, key);
+      link.addEventListener('click', () => setStoredProjectKey(project.key));
+      this.projectMenu.append(link);
+    });
+    const create = document.createElement('a');
+    create.className = 'project-item create';
+    create.href = '/pages/projects/project-new.html';
+    create.setAttribute('role', 'menuitem');
+    create.textContent = '+ Новый проект';
+    this.projectMenu.append(create);
   }
 
   buildBellMenu() {
@@ -89,6 +162,7 @@ class Header {
       return;
     }
     this.closeMenu();
+    this.closeProjects();
     this.bellMenu.classList.remove('is-hidden');
     this.bell.setAttribute('aria-expanded', 'true');
     try {
@@ -136,18 +210,32 @@ class Header {
       when.className = 'when';
       when.textContent = item.when;
       link.append(text, when);
-      link.addEventListener('click', (e) => this.openNotification(e, item, link.href));
+      link.addEventListener('click', (e) => this.openNotification(e, item, link));
+      link.addEventListener('auxclick', (e) => {
+        if (e.button === 1) {
+          this.openNotification(e, item, link);
+        }
+      });
       this.bellMenu.append(link);
     });
   }
 
-  async openNotification(e, item, url) {
-    e.preventDefault();
+  async openNotification(e, item, link) {
     setStoredProjectKey(item.projectKey);
+    const newTab = e.button === 1 || e.ctrlKey || e.metaKey || e.shiftKey;
+    if (newTab) {
+      if (!item.isRead && await markNotificationRead(item.id)) {
+        item.isRead = true;
+        link.classList.remove('unread');
+        this.setBellCount(await getUnreadCount());
+      }
+      return;
+    }
+    e.preventDefault();
     if (!item.isRead) {
       await markNotificationRead(item.id);
     }
-    location.href = url;
+    location.href = link.href;
   }
 
   async readAll(e, list) {
@@ -156,7 +244,12 @@ class Header {
       list.forEach((item) => { item.isRead = true; });
       this.setBellCount(0);
       this.renderNotifications(list);
+      return;
     }
+    const error = document.createElement('div');
+    error.className = 'notif-empty';
+    error.textContent = 'Не удалось отметить уведомления. Попробуйте ещё раз.';
+    this.bellMenu.prepend(error);
   }
 
   setBellCount(count) {

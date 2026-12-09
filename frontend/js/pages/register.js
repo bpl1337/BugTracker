@@ -1,3 +1,25 @@
+const personNamePattern = /^\p{L}+(?:[ '’-]\p{L}+)*$/u;
+const emailPattern = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i;
+
+function passwordError(password) {
+  if (password === '') {
+    return 'Введите пароль.';
+  }
+  if (password.length < 6) {
+    return 'Пароль должен быть не короче 6 символов.';
+  }
+  if (password.length > 100) {
+    return 'Пароль должен быть не длиннее 100 символов.';
+  }
+  if (/[^\x21-\x7E]/.test(password)) {
+    return 'Пароль может содержать только латинские буквы, цифры и символы без пробелов.';
+  }
+  if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+    return 'Пароль должен содержать хотя бы одну латинскую букву и одну цифру.';
+  }
+  return null;
+}
+
 class RegisterPage {
   constructor() {
     this.name = document.querySelector('#reg-name');
@@ -8,36 +30,50 @@ class RegisterPage {
     this.button = document.querySelector('#reg-btn');
 
     this.button.addEventListener('click', (e) => this.register(e));
+    submitOnEnter([this.name, this.surname, this.email, this.pass], this.button);
+  }
+
+  validate(name, surname, email, password) {
+    if (name === '') {
+      return 'Укажите имя.';
+    }
+    if (!personNamePattern.test(name)) {
+      return 'Имя может содержать только буквы, дефис и пробел.';
+    }
+    if (surname === '') {
+      return 'Укажите фамилию.';
+    }
+    if (!personNamePattern.test(surname)) {
+      return 'Фамилия может содержать только буквы, дефис и пробел.';
+    }
+    if (email === '') {
+      return 'Укажите почту.';
+    }
+    if (!emailPattern.test(email)) {
+      return 'Укажите почту в формате name@example.com.';
+    }
+    return passwordError(password);
   }
 
   async register(e) {
     e.preventDefault();
     await runBusy(this.button, async () => {
-      if (this.name.value.trim() === '') {
-        this.showError('Укажите имя.');
+      const name = this.name.value.trim();
+      const surname = this.surname.value.trim();
+      const email = this.email.value.trim();
+      const password = this.pass.value;
+      const problem = this.validate(name, surname, email, password);
+      if (problem) {
+        this.showError(problem);
         return;
       }
-      if (this.email.value.trim() === '') {
-        this.showError('Укажите почту.');
-        return;
-      }
-      const result = await registerUser(this.name.value.trim(), this.surname.value.trim(), this.email.value.trim(), this.pass.value);
 
+      const result = await registerUser(name, surname, email, password);
       if (result === 'registered') {
         leavePage(this.button.href);
         return;
       }
-
-      if (result === 'exists') {
-        this.error.textContent = 'Пользователь с такой почтой уже зарегистрирован.';
-      } else if (result === 'surname-required') {
-        this.error.textContent = 'Укажите фамилию.';
-      } else if (result === 'short-password') {
-        this.error.textContent = 'Пароль должен быть не короче 6 символов.';
-      } else {
-        this.error.textContent = result;
-      }
-      this.error.classList.remove('is-hidden');
+      this.showError(result);
     });
   }
 

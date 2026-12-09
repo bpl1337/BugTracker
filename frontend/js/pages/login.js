@@ -8,8 +8,17 @@ class LoginPage {
     this.email.addEventListener('input', () => this.updateButton());
     this.pass.addEventListener('input', () => this.updateButton());
     this.button.addEventListener('click', (e) => this.login(e));
+    submitOnEnter([this.email, this.pass], this.button);
 
     this.updateButton();
+    this.skipIfSignedIn();
+  }
+
+  async skipIfSignedIn() {
+    const result = await apiRequest('GET', '/api/account/me');
+    if (result.ok) {
+      location.replace(this.button.href);
+    }
   }
 
   updateButton() {
@@ -22,13 +31,18 @@ class LoginPage {
 
   async login(e) {
     e.preventDefault();
-    const result = await loginUser(this.email.value, this.pass.value);
-    if (result === 'ok') {
-      location.href = this.button.href;
-    } else {
-      this.error.textContent = result;
-      this.error.classList.remove('is-hidden');
+    if (this.button.classList.contains('disabled')) {
+      return;
     }
+    await runBusy(this.button, async () => {
+      const result = await loginUser(this.email.value, this.pass.value);
+      if (result === 'ok') {
+        leavePage(this.button.href);
+      } else {
+        this.error.textContent = result;
+        this.error.classList.remove('is-hidden');
+      }
+    });
   }
 }
 

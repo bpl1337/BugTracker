@@ -141,7 +141,16 @@ class BugNewPage {
   }
 
   async checkSimilar() {
-    const found = await findSimilar(this.title.value);
+    const title = this.title.value;
+    let found = [];
+    try {
+      found = await findSimilar(title);
+    } catch (error) {
+      found = [];
+    }
+    if (title !== this.title.value) {
+      return;
+    }
 
     if (found.length === 0) {
       this.similarChip.classList.add('is-hidden');

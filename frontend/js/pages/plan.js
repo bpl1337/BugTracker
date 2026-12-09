@@ -12,9 +12,17 @@ class PlanPage {
     this.button = document.querySelector('#plan-save');
     this.error = document.querySelector('#plan-error');
 
-    this.priority.addEventListener('change', () => this.suggest());
+    this.deadlineTouched = false;
+    this.priority.addEventListener('change', () => {
+      if (!this.deadlineTouched) {
+        this.suggest();
+      }
+    });
     this.release.addEventListener('change', () => clearFieldError(this.release.closest('.field')));
-    this.deadline.addEventListener('input', () => this.clearDeadlineError('Формат: ДД.ММ.ГГГГ'));
+    this.deadline.addEventListener('input', () => {
+      this.deadlineTouched = true;
+      this.clearDeadlineError('Формат: ДД.ММ.ГГГГ');
+    });
     this.note.addEventListener('input', () => this.clearNoteError());
     this.basis.addEventListener('change', () => this.clearNoteError());
     this.button.addEventListener('click', (e) => this.save(e));
@@ -40,7 +48,7 @@ class PlanPage {
       const members = await getMembers();
       const developers = members
         .filter((member) => member.role === 'developer')
-        .map((member) => ({ value: member.userId, text: `${member.name} (${member.roleName})` }));
+        .map((member) => ({ value: member.userId, text: `${member.name} ${member.surname}` }));
       fillSelect(this.assignee, developers, '— Не назначен');
       const current = members.find((member) => `${member.name} ${member.surname}` === bug.assignee);
       this.assignee.value = current ? current.userId : '';
@@ -55,6 +63,7 @@ class PlanPage {
     }
     if (bug.deadline) {
       this.deadline.value = bug.deadline;
+      this.deadlineTouched = true;
       this.clearDeadlineError('Формат: ДД.ММ.ГГГГ');
     } else {
       await this.suggest();

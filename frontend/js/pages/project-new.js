@@ -1,3 +1,5 @@
+const projectKeyPattern = /^[A-Za-z][A-Za-z0-9]{0,9}$/;
+
 class ProjectNewPage {
   constructor() {
     this.key = document.querySelector('#pn-key');
@@ -6,7 +8,9 @@ class ProjectNewPage {
     this.repo = document.querySelector('#pn-repo');
     this.desc = document.querySelector('#pn-desc');
     this.keyField = document.querySelector('#pn-key-field');
+    this.keyHint = document.querySelector('#pn-key-hint');
     this.keyError = document.querySelector('#pn-key-err');
+    this.error = document.querySelector('#pn-error');
     this.button = document.querySelector('#pn-btn');
 
     this.key.addEventListener('input', () => this.updateHint());
@@ -17,8 +21,8 @@ class ProjectNewPage {
   updateHint() {
     this.keyField.classList.remove('error');
     this.key.classList.remove('error');
-    this.keyError.textContent = 'Ключ уже занят';
     this.keyError.classList.add('is-hidden');
+    this.keyHint.classList.remove('is-hidden');
     this.button.classList.remove('disabled');
 
     const key = this.key.value.trim().toUpperCase();
@@ -34,39 +38,48 @@ class ProjectNewPage {
   async create(e) {
     e.preventDefault();
     await runBusy(this.button, async () => {
-      if (this.key.value.trim() === '') {
+      this.error.classList.add('is-hidden');
+      const name = this.name.value.trim();
+      const key = this.key.value.trim();
+      if (name === '') {
+        showFieldError(this.name.closest('.field'), 'Укажите название проекта.');
+        return;
+      }
+      if (key === '') {
         this.showKeyError('Укажите ключ проекта.');
         return;
       }
-      const result = await createProject(
-        this.name.value.trim(),
-        this.key.value,
-        this.repo.value.trim(),
-        this.desc.value.trim()
-      );
+      if (!projectKeyPattern.test(key)) {
+        this.showKeyError('Ключ проекта: от 1 до 10 латинских букв и цифр, начинается с буквы.');
+        return;
+      }
 
+      const result = await createProject(name, key, this.repo.value.trim(), this.desc.value.trim());
       if (result === 'created') {
         leavePage(this.button.href);
         return;
       }
-
-      if (result === 'name-required') {
-        showFieldError(this.name.closest('.field'), 'Укажите название проекта.');
+      if (result === 'taken') {
+        this.showKeyError('Ключ уже занят.');
+        this.button.classList.add('disabled');
         return;
       }
-      if (result !== 'taken') {
+      if (result.startsWith('Ключ')) {
         this.showKeyError(result);
         return;
       }
-      this.showKeyError(result);
-      this.button.classList.add('disabled');
+      if (result.startsWith('Название')) {
+        showFieldError(this.name.closest('.field'), result);
+        return;
+      }
+      this.error.textContent = result;
+      this.error.classList.remove('is-hidden');
     });
   }
 
   showKeyError(text) {
-    if (text !== 'taken') {
-      this.keyError.textContent = text;
-    }
+    this.keyError.textContent = text;
+    this.keyHint.classList.add('is-hidden');
     this.keyField.classList.add('error');
     this.key.classList.add('error');
     this.keyError.classList.remove('is-hidden');

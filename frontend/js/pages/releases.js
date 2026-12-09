@@ -4,6 +4,8 @@ class ReleasesPage {
     this.banner = this.closeButton.closest('.banner');
     this.rows = document.querySelector('#releases-body');
     this.count = document.querySelector('#releases-count');
+    this.emptyRow = document.querySelector('#no-releases');
+    this.isLead = false;
     this.statuses = {
       Released: { name: 'Выпущен', css: 'st-released' },
       Planning: { name: 'Планируется', css: 'st-planning' }
@@ -18,30 +20,36 @@ class ReleasesPage {
   }
 
   async load() {
-    getCurrentUser()
-      .then((me) => {
-        document.querySelector('#release-add').classList.toggle('is-hidden', me.role !== 'lead');
-      })
-      .catch(() => {});
-
-    if (new URLSearchParams(location.search).get('created') === '1') {
-      const project = await getProject();
-      this.banner.querySelector('b').textContent = project.name;
-      this.banner.classList.remove('is-hidden');
-    }
-
     let releases;
     try {
+      const me = await getCurrentUser();
+      this.isLead = me.role === 'lead';
+      document.querySelector('#release-add').classList.toggle('is-hidden', !this.isLead);
+
+      if (new URLSearchParams(location.search).get('created') === '1') {
+        const project = await getProject();
+        this.banner.querySelector('b').textContent = project.name;
+        this.banner.classList.remove('is-hidden');
+      }
+
       releases = await getReleases();
     } catch (error) {
-      const empty = document.querySelector('#no-releases');
-      empty.firstElementChild.textContent = `Не удалось загрузить релизы: ${error.message}`;
-      empty.classList.remove('is-hidden');
+      this.showEmpty(`Не удалось загрузить релизы: ${error.message}`);
       return;
     }
+    this.render(releases);
+  }
+
+  render(releases) {
+    this.rows.querySelectorAll('tr:not(#no-releases)').forEach((row) => row.remove());
     releases.forEach((release) => this.renderRow(release));
     this.count.textContent = releases.length;
-    document.querySelector('#no-releases').classList.toggle('is-hidden', releases.length > 0);
+    this.emptyRow.classList.toggle('is-hidden', releases.length > 0);
+  }
+
+  showEmpty(text) {
+    this.emptyRow.firstElementChild.textContent = text;
+    this.emptyRow.classList.remove('is-hidden');
   }
 
   renderRow(release) {
@@ -52,6 +60,7 @@ class ReleasesPage {
       <td></td>
       <td><span class="badge ${status.css}">${status.name}</span></td>
       <td class="muted"></td>
+      <td></td>
     `;
     row.querySelector('b').textContent = release.version;
     if (release.date && release.status === 'Planning') {
@@ -63,7 +72,41 @@ class ReleasesPage {
       row.children[1].classList.add('muted');
     }
     row.children[3].textContent = release.fixed;
-    document.querySelector('#no-releases').before(row);
+    if (this.isLead && release.status === 'Planning') {
+      const button = document.createElement('a');
+      button.className = 'btn secondary';
+      button.href = '#';
+      button.textContent = 'Выпустить';
+      button.addEventListener('click', (e) => this.release(e, button, release.version));
+      row.children[4].append(button);
+    }
+    this.emptyRow.before(row);
+  }
+
+  async release(e, button, version) {
+    e.preventDefault();
+    if (!confirm(`Выпустить релиз ${version}? Отменить это нельзя, в него больше нельзя будет планировать баги.`)) {
+      return;
+    }
+    await runBusy(button, async () => {
+      const result = await releaseVersion(version);
+      if (result !== 'released') {
+        const cell = button.parentElement;
+        let message = cell.querySelector('.err');
+        if (!message) {
+          message = document.createElement('div');
+          message.className = 'err';
+          cell.append(message);
+        }
+        message.textContent = result;
+        return;
+      }
+      try {
+        this.render(await getReleases());
+      } catch (error) {
+        this.showEmpty(`Не удалось загрузить релизы: ${error.message}`);
+      }
+    });
   }
 }
 

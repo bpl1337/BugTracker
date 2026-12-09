@@ -50,10 +50,14 @@ class Attachments {
 
     for (const file of files) {
       const result = await checkAttachment(file.name, file.size);
-      if (result === 'ok') {
+      if (this.hasFile(file)) {
+        errors.push(`${file.name}: этот файл уже добавлен`);
+      } else if (result === 'ok') {
         this.addChip(file);
       } else if (result === 'bad-type') {
         errors.push(`${file.name}: можно только PNG, JPG, LOG или TXT`);
+      } else if (result === 'empty') {
+        errors.push(`${file.name}: файл пустой`);
       } else {
         errors.push(`${file.name}: файл больше 10 МБ`);
       }
@@ -65,6 +69,13 @@ class Attachments {
     } else {
       this.error.classList.remove('is-hidden');
     }
+  }
+
+  hasFile(file) {
+    return [...this.chips.querySelectorAll('.file-chip')].some((chip) => chip.file
+      && chip.file.name === file.name
+      && chip.file.size === file.size
+      && chip.file.lastModified === file.lastModified);
   }
 
   addChip(file) {

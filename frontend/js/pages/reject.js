@@ -31,8 +31,8 @@ class RejectPage {
       fillSelect(this.duplicate, others, '— Выберите баг');
 
       const similar = await findSimilar(bug.title);
-      const best = similar.find((item) => item.code !== bug.code);
-      this.duplicate.value = best ? best.code : '';
+      this.similar = similar.find((item) => item.code !== bug.code) || null;
+      this.duplicate.value = '';
     } catch (error) {
       failure = error && error.message ? error.message : String(error);
     }
@@ -52,7 +52,18 @@ class RejectPage {
     }
     this.commentRequired.classList.toggle('is-hidden', this.reason.value !== 'Other');
 
-    if (this.duplicate.value === '') {
+    if (this.duplicate.value === '' && this.similar) {
+      const pick = document.createElement('a');
+      pick.href = '#';
+      pick.textContent = 'выбрать';
+      pick.addEventListener('click', (e) => {
+        e.preventDefault();
+        this.duplicate.value = this.similar.code;
+        this.updateFields();
+      });
+      this.duplicateHint.replaceChildren(`Похоже на ${this.similar.code} «${this.similar.title}» — `, pick);
+      this.duplicateHint.classList.remove('is-hidden');
+    } else if (this.duplicate.value === '') {
       this.duplicateHint.classList.add('is-hidden');
     } else {
       const link = document.createElement('a');

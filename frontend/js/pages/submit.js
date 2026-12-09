@@ -28,9 +28,19 @@ class SubmitPage {
     if (!bug) {
       return;
     }
-    fillSelect(this.release, await releaseOptions(true), 'Выберите релиз');
+    let options = [];
+    try {
+      options = await releaseOptions(true);
+    } catch (error) {
+      showFieldError(this.release.closest('.field'), `Не удалось загрузить релизы: ${error.message}`);
+    }
+    const current = bug.fixRelease || bug.planRelease || '';
+    if (current && !options.some((option) => option.value === current)) {
+      options.unshift({ value: current, text: current });
+    }
+    fillSelect(this.release, options, 'Выберите релиз');
     this.release.options[0].disabled = true;
-    this.release.value = bug.fixRelease || bug.planRelease || '';
+    this.release.value = current;
     this.comment.value = '';
 
     bug.links.forEach((link) => this.useRecent(link.id));

@@ -25,7 +25,13 @@ class VerifyPage {
     if (!bug) {
       return;
     }
-    fillSelect(this.release, await releaseOptions(false));
+    let options = [];
+    try {
+      options = await releaseOptions(false);
+    } catch (error) {
+      showFieldError(this.release.closest('.field'), `Не удалось загрузить релизы: ${error.message}`);
+    }
+    fillSelect(this.release, options);
     this.release.value = bug.fixRelease || '';
     const sub = document.querySelector('.modal-head .sub');
     if (bug.links.length > 0) {

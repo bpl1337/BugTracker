@@ -157,28 +157,6 @@
   color: var(--danger);
 }
 
-.file-tile .thumb .fake {
-  background: #fff;
-  border-radius: 4px;
-  height: 100%;
-  padding: 8px;
-}
-
-.file-tile .thumb .fake i {
-  display: block;
-  height: 5px;
-  background: #d5d8de;
-  border-radius: 3px;
-  margin-bottom: 5px;
-}
-
-.file-tile .thumb .fake i.btnbar {
-  height: 14px;
-  width: 60%;
-  margin-top: 10px;
-  background: #b9bdc6;
-}
-
 .file-tile .meta {
   padding: 8px 10px;
   font-size: 13px;
@@ -206,18 +184,6 @@
 .mr .ttl {
   color: #3b3f49;
   flex: 1;
-}
-
-.mr .state {
-  font-size: 12px;
-  background: #eceef1;
-  border-radius: 4px;
-  padding: 2px 6px;
-}
-
-.mr .who {
-  font-size: 12px;
-  color: var(--ink-2);
 }
 
 .empty-dash {

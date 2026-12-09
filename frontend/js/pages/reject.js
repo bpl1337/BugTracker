@@ -8,6 +8,7 @@ class RejectPage {
     this.comment = document.querySelector('#cm');
     this.commentRequired = document.querySelector('#cm-req');
     this.note = document.querySelector('#reject-note');
+    this.error = document.querySelector('#reject-error');
     this.button = document.querySelector('#reject-btn');
 
     this.reason.addEventListener('change', () => this.updateFields());
@@ -40,7 +41,8 @@ class RejectPage {
     this.note.textContent = `Баг перейдёт в статус «Отклонён». ${bug.author} (автор) получит уведомление.`;
     this.updateFields();
     if (failure) {
-      showFieldError(this.duplicateField, failure);
+      this.error.textContent = failure;
+      this.error.classList.remove('is-hidden');
     }
   }
 
@@ -80,6 +82,7 @@ class RejectPage {
   async reject(e) {
     e.preventDefault();
     await runBusy(this.button, async () => {
+      this.error.classList.add('is-hidden');
       const result = await rejectBug(this.bugCode, {
         reason: this.reason.value,
         duplicateOf: this.duplicate.value,

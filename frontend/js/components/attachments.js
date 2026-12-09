@@ -22,7 +22,7 @@ class Attachments {
       this.input.click();
     });
     this.input.addEventListener('change', () => {
-      this.addFiles(this.input.files);
+      this.addFiles([...this.input.files]);
       this.input.value = '';
     });
 
@@ -34,7 +34,7 @@ class Attachments {
     zone.addEventListener('drop', (e) => {
       e.preventDefault();
       zone.classList.remove('dragover');
-      this.addFiles(e.dataTransfer.files);
+      this.addFiles([...e.dataTransfer.files]);
     });
   }
 

@@ -41,16 +41,19 @@ class ProjectNewPage {
       this.error.classList.add('is-hidden');
       const name = this.name.value.trim();
       const key = this.key.value.trim();
+      let invalid = false;
       if (name === '') {
         showFieldError(this.name.closest('.field'), 'Укажите название проекта.');
-        return;
+        invalid = true;
       }
       if (key === '') {
         this.showKeyError('Укажите ключ проекта.');
-        return;
-      }
-      if (!projectKeyPattern.test(key)) {
+        invalid = true;
+      } else if (!projectKeyPattern.test(key)) {
         this.showKeyError('Ключ проекта: от 1 до 10 латинских букв и цифр, начинается с буквы.');
+        invalid = true;
+      }
+      if (invalid) {
         return;
       }
 

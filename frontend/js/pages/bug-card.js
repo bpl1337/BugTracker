@@ -63,6 +63,7 @@ class BugCardPage {
         return;
       }
       this.me = await getCurrentUser();
+      this.members = getMembers();
       this.roles = await this.loadRoles();
     } catch (error) {
       document.querySelector('main').replaceChildren(el('div', 'card card-pad', `Не удалось загрузить баг: ${error.message}`));
@@ -82,7 +83,7 @@ class BugCardPage {
   async loadRoles() {
     const roles = new Map();
     try {
-      const members = await getMembers();
+      const members = await this.members;
       members.forEach((member) => roles.set(`${member.name} ${member.surname}`, member.roleName));
     } catch (e) {
       return roles;
@@ -150,7 +151,7 @@ class BugCardPage {
   }
 
   async loadDevelopers() {
-    const members = await getMembers();
+    const members = await this.members;
     return members
       .filter((member) => member.role === 'developer')
       .map((member) => ({ value: member.userId, text: `${member.name} ${member.surname}` }));
@@ -217,6 +218,10 @@ class BugCardPage {
         image.src = file.url;
         image.alt = file.name;
         image.loading = 'lazy';
+        image.addEventListener('error', () => {
+          thumb.classList.remove('image');
+          thumb.replaceChildren(el('span', 'red', file.name.split('.').pop().toUpperCase()));
+        });
         thumb.append(image);
       } else {
         thumb.append(el('span', 'red', file.name.split('.').pop().toUpperCase()));
@@ -367,6 +372,9 @@ class BugCardPage {
 
   async send(e) {
     e.preventDefault();
+    if (this.sendButton.classList.contains('disabled')) {
+      return;
+    }
     await runBusy(this.sendButton, async () => {
       const result = await addComment(this.bugCode, this.textarea.value.trim());
       if (typeof result === 'string') {
@@ -377,7 +385,12 @@ class BugCardPage {
       this.textarea.value = '';
       this.updateButton();
       try {
-        this.bug = await getBug(this.bugCode);
+        const bug = await getBug(this.bugCode);
+        if (!bug) {
+          this.showError('Комментарий добавлен. Обновите страницу.');
+          return;
+        }
+        this.bug = bug;
         this.renderComments();
       } catch (error) {
         this.showError(`Комментарий добавлен, но карточку не удалось обновить: ${error.message}`);

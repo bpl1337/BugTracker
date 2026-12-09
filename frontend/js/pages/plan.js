@@ -11,6 +11,7 @@ class PlanPage {
     this.assignee = document.querySelector('#who');
     this.button = document.querySelector('#plan-save');
     this.error = document.querySelector('#plan-error');
+    this.errors = [];
 
     this.deadlineTouched = false;
     this.priority.addEventListener('change', () => {
@@ -81,7 +82,12 @@ class PlanPage {
   }
 
   showError(error) {
-    this.error.textContent = error && error.message ? error.message : String(error);
+    this.errors.push(error && error.message ? error.message : String(error));
+    this.error.replaceChildren(...this.errors.map((text) => {
+      const line = document.createElement('div');
+      line.textContent = text;
+      return line;
+    }));
     this.error.classList.remove('is-hidden');
   }
 
@@ -101,6 +107,7 @@ class PlanPage {
     e.preventDefault();
     await runBusy(this.button, async () => {
       this.error.classList.add('is-hidden');
+      this.errors = [];
       if (this.release.value === '') {
         showFieldError(this.release.closest('.field'), 'Выберите релиз (создайте его на вкладке «Релизы»).');
         return;

@@ -134,7 +134,11 @@ class Header {
       key.className = 'keybox';
       key.textContent = project.key;
       link.append(name, key);
-      link.addEventListener('click', () => setStoredProjectKey(project.key));
+      link.addEventListener('click', (e) => {
+        if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+          setStoredProjectKey(project.key);
+        }
+      });
       this.projectMenu.append(link);
     });
     const create = document.createElement('a');
@@ -221,7 +225,6 @@ class Header {
   }
 
   async openNotification(e, item, link) {
-    setStoredProjectKey(item.projectKey);
     const newTab = e.button === 1 || e.ctrlKey || e.metaKey || e.shiftKey;
     if (newTab) {
       if (!item.isRead && await markNotificationRead(item.id)) {
@@ -232,24 +235,32 @@ class Header {
       return;
     }
     e.preventDefault();
+    setStoredProjectKey(item.projectKey);
     if (!item.isRead) {
-      await markNotificationRead(item.id);
+      try {
+        await markNotificationRead(item.id);
+      } catch (error) {
+        item.isRead = false;
+      }
     }
     location.href = link.href;
   }
 
   async readAll(e, list) {
     e.preventDefault();
+    if (!this.readAllError) {
+      this.readAllError = document.createElement('div');
+      this.readAllError.className = 'notif-empty';
+      this.readAllError.textContent = 'Не удалось отметить уведомления. Попробуйте ещё раз.';
+    }
+    this.readAllError.remove();
     if (await markAllNotificationsRead()) {
       list.forEach((item) => { item.isRead = true; });
       this.setBellCount(0);
       this.renderNotifications(list);
       return;
     }
-    const error = document.createElement('div');
-    error.className = 'notif-empty';
-    error.textContent = 'Не удалось отметить уведомления. Попробуйте ещё раз.';
-    this.bellMenu.prepend(error);
+    this.bellMenu.prepend(this.readAllError);
   }
 
   setBellCount(count) {
@@ -282,6 +293,16 @@ class Header {
   }
 
   async loadData() {
+    const inFrame = window !== window.top;
+    if (this.bell) {
+      if (inFrame) {
+        this.bell.classList.add('is-hidden');
+      } else {
+        this.setBellCount(await getUnreadCount());
+        this.startPolling();
+      }
+    }
+
     const me = await getCurrentUser();
     this.user.querySelector('.avatar').textContent = me.name[0].toUpperCase();
     this.user.querySelector('.name').textContent = me.name;
@@ -300,16 +321,15 @@ class Header {
     }
 
     const tabs = document.querySelector('.tabs');
-    if (tabs) {
-      const counts = await getCounts();
-      this.setCount(tabs, 'bugs.html', counts.bugs);
-      this.setCount(tabs, 'releases.html', counts.releases);
-      this.setCount(tabs, 'members.html', counts.members);
-    }
-
-    if (this.bell) {
-      this.setBellCount(await getUnreadCount());
-      this.startPolling();
+    if (tabs && !inFrame) {
+      try {
+        const counts = await getCounts();
+        this.setCount(tabs, 'bugs.html', counts.bugs);
+        this.setCount(tabs, 'releases.html', counts.releases);
+        this.setCount(tabs, 'members.html', counts.members);
+      } catch (e) {
+        tabs.querySelectorAll('.n').forEach((item) => { item.textContent = '—'; });
+      }
     }
   }
 

@@ -41,7 +41,7 @@ class ReleasesPage {
   }
 
   render(releases) {
-    this.rows.querySelectorAll('tr:not(#no-releases)').forEach((row) => row.remove());
+    this.clearRows();
     releases.forEach((release) => this.renderRow(release));
     this.count.textContent = releases.length;
     this.emptyRow.classList.toggle('is-hidden', releases.length > 0);
@@ -91,22 +91,40 @@ class ReleasesPage {
     await runBusy(button, async () => {
       const result = await releaseVersion(version);
       if (result !== 'released') {
-        const cell = button.parentElement;
-        let message = cell.querySelector('.err');
-        if (!message) {
-          message = document.createElement('div');
-          message.className = 'err';
-          cell.append(message);
+        this.showRowError(button.parentElement, result);
+        try {
+          this.render(await getReleases());
+          const row = [...this.rows.querySelectorAll('tr:not(#no-releases)')]
+            .find((item) => item.querySelector('b').textContent === version);
+          if (row) {
+            this.showRowError(row.children[4], result);
+          }
+        } catch (error) {
+          this.showRowError(button.parentElement, `${result} (список не обновлён: ${error.message})`);
         }
-        message.textContent = result;
         return;
       }
       try {
         this.render(await getReleases());
       } catch (error) {
+        this.clearRows();
         this.showEmpty(`Не удалось загрузить релизы: ${error.message}`);
       }
     });
+  }
+
+  clearRows() {
+    this.rows.querySelectorAll('tr:not(#no-releases)').forEach((row) => row.remove());
+  }
+
+  showRowError(cell, text) {
+    let message = cell.querySelector('.err');
+    if (!message) {
+      message = document.createElement('div');
+      message.className = 'err';
+      cell.append(message);
+    }
+    message.textContent = text;
   }
 }
 

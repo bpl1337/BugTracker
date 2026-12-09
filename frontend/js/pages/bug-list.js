@@ -14,6 +14,11 @@ class BugListPage {
       });
     });
 
+    this.search.addEventListener('input', () => {
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.applyFilters(), 300);
+    });
+
     this.load();
   }
 
@@ -33,13 +38,10 @@ class BugListPage {
     }
     this.updateCounts(list);
     if (requestId === this.requestId) {
+      this.updateSummary(list);
       this.renderRows(list);
       this.emptyRow.classList.toggle('is-hidden', list.length > 0);
     }
-    this.search.addEventListener('input', () => {
-      clearTimeout(this.timer);
-      this.timer = setTimeout(() => this.applyFilters(), 300);
-    });
   }
 
   showEmpty(text) {
@@ -85,6 +87,10 @@ class BugListPage {
     const overdue = list.filter((bug) => bug.overdue);
     document.querySelector('#bugs-count').textContent = list.length;
     document.querySelector('#overdue-count').textContent = overdue.length;
+  }
+
+  updateSummary(list) {
+    const overdue = list.filter((bug) => bug.overdue);
     const bugWord = this.plural(list.length, 'баг', 'бага', 'багов');
     const lateWord = this.plural(overdue.length, 'просрочен', 'просрочены', 'просрочено');
     document.querySelector('#bug-summary').textContent = `${list.length} ${bugWord}, из них ${overdue.length} ${lateWord}`;
@@ -128,6 +134,7 @@ class BugListPage {
     } catch (error) {
       if (requestId === this.requestId) {
         this.clearRows();
+        document.querySelector('#bug-summary').textContent = '';
         this.showEmpty(`Не удалось загрузить баги: ${error.message}`);
       }
       return;
@@ -136,6 +143,7 @@ class BugListPage {
       return;
     }
     this.clearRows();
+    this.updateSummary(list);
     this.renderRows(list);
     this.emptyRow.firstElementChild.textContent = 'Багов нет';
     this.emptyRow.classList.toggle('is-hidden', list.length > 0);

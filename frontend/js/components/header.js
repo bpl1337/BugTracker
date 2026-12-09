@@ -161,6 +161,27 @@ class Header {
   }
 
   async load() {
+    const placeholders = [
+      this.user.querySelector('.avatar'),
+      this.user.querySelector('.name'),
+      this.user.querySelector('.role'),
+      this.bar.querySelector('.project') && this.bar.querySelector('.project').firstChild,
+      this.bar.querySelector('.project .keybox'),
+      ...document.querySelectorAll('.tabs .n')
+    ].filter((item) => item);
+    placeholders.forEach((item) => { item.textContent = '…'; });
+    this.setBellCount(0);
+
+    try {
+      await this.loadData();
+    } catch (e) {
+      placeholders
+        .filter((item) => item.textContent === '…')
+        .forEach((item) => { item.textContent = '—'; });
+    }
+  }
+
+  async loadData() {
     const me = await getCurrentUser();
     this.user.querySelector('.avatar').textContent = me.name[0].toUpperCase();
     this.user.querySelector('.name').textContent = me.name;

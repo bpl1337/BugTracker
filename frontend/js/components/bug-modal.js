@@ -18,10 +18,36 @@ async function setupBugModal() {
   document.title = document.title.replace('B17', code);
   const heading = document.querySelector('.modal-head h2');
   heading.textContent = heading.textContent.replace('B17', code);
-  const bug = await getBug(code);
+  let bug = null;
+  let error = `Баг ${code} не найден.`;
+  try {
+    bug = await getBug(code);
+  } catch (e) {
+    error = `Не удалось загрузить баг: ${e.message}`;
+  }
   const sub = document.querySelector('.modal-head .sub');
-  if (bug && sub) {
+  if (!bug) {
+    showBugModalError(error);
+    return null;
+  }
+  if (sub) {
     sub.textContent = `${bug.code} · ${bug.title}`;
   }
   return bug;
+}
+
+function showBugModalError(text) {
+  const banner = document.createElement('div');
+  banner.className = 'banner red u-mb-0';
+  banner.textContent = text;
+  document.querySelector('.modal-body').replaceChildren(banner);
+
+  const sub = document.querySelector('.modal-head .sub');
+  if (sub) {
+    sub.textContent = '';
+  }
+  document.querySelectorAll('.modal-foot .btn:not(.secondary)').forEach((button) => button.classList.add('is-hidden'));
+  document.querySelectorAll('.overlay, .modal .close, .modal-foot .btn.secondary').forEach((link) => {
+    link.href = '../bugs/bugs.html';
+  });
 }

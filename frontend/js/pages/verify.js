@@ -22,6 +22,9 @@ class VerifyPage {
 
   async load() {
     const bug = await setupBugModal();
+    if (!bug) {
+      return;
+    }
     fillSelect(this.release, await releaseOptions(false));
     this.release.value = bug.fixRelease || '';
     const sub = document.querySelector('.modal-head .sub');

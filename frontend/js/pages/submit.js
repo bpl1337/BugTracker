@@ -25,6 +25,9 @@ class SubmitPage {
 
   async load() {
     const bug = await setupBugModal();
+    if (!bug) {
+      return;
+    }
     fillSelect(this.release, await releaseOptions(true), 'Выберите релиз');
     this.release.options[0].disabled = true;
     this.release.value = bug.fixRelease || bug.planRelease || '';

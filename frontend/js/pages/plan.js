@@ -23,6 +23,9 @@ class PlanPage {
 
   async load() {
     const bug = await setupBugModal();
+    if (!bug) {
+      return;
+    }
     fillSelect(this.release, await releaseOptions(true));
     if (bug.planRelease) {
       this.release.value = bug.planRelease;

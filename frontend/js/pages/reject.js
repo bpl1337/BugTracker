@@ -20,6 +20,9 @@ class RejectPage {
 
   async load() {
     const bug = await setupBugModal();
+    if (!bug) {
+      return;
+    }
     const others = (await getBugs())
       .filter((item) => item.code !== bug.code)
       .map((item) => ({ value: item.code, text: `${item.code} · ${item.title}` }));

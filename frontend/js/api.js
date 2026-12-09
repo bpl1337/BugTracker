@@ -173,8 +173,9 @@ async function loginUser(email, password) {
     currentUserPromise = null;
     currentProjectPromise = null;
     setStoredProjectKey(null);
+    return 'ok';
   }
-  return result.ok;
+  return result.error;
 }
 
 async function logout() {
@@ -315,6 +316,9 @@ async function getProject() {
 }
 
 async function createProject(name, key, repositoryUrl, description) {
+  if (!name) {
+    return 'name-required';
+  }
   const result = await apiRequest('POST', '/api/projects', {
     name: name,
     key: key,
@@ -746,9 +750,6 @@ async function addMember(email, role) {
   });
   if (result.ok) {
     return 'added';
-  }
-  if (result.status === 404) {
-    return 'not-found';
   }
   if (result.error === 'Этот пользователь уже участник проекта.') {
     return 'exists';

@@ -41,8 +41,6 @@ class MemberAddPage {
 
     if (result === 'exists') {
       this.error.textContent = 'Этот пользователь уже участник проекта.';
-    } else if (result === 'not-found') {
-      this.error.textContent = 'Пользователь с такой почтой не найден.';
     } else {
       this.error.textContent = result;
     }

@@ -22,10 +22,11 @@ class LoginPage {
 
   async login(e) {
     e.preventDefault();
-    const ok = await loginUser(this.email.value, this.pass.value);
-    if (ok) {
+    const result = await loginUser(this.email.value, this.pass.value);
+    if (result === 'ok') {
       location.href = this.button.href;
     } else {
+      this.error.textContent = result;
       this.error.classList.remove('is-hidden');
     }
   }

@@ -10,6 +10,7 @@ class ProjectNewPage {
     this.button = document.querySelector('#pn-btn');
 
     this.key.addEventListener('input', () => this.updateHint());
+    this.name.addEventListener('input', () => clearFieldError(this.name.closest('.field')));
     this.button.addEventListener('click', (e) => this.create(e));
   }
 
@@ -44,6 +45,10 @@ class ProjectNewPage {
       return;
     }
 
+    if (result === 'name-required') {
+      showFieldError(this.name.closest('.field'), 'Укажите название проекта.');
+      return;
+    }
     if (result !== 'taken') {
       this.keyError.textContent = result;
     }

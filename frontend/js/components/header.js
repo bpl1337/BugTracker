@@ -330,6 +330,8 @@ class Header {
       } catch (e) {
         tabs.querySelectorAll('.n').forEach((item) => { item.textContent = '—'; });
       }
+    } else if (tabs) {
+      tabs.querySelectorAll('.n').forEach((item) => { item.textContent = ''; });
     }
   }
 

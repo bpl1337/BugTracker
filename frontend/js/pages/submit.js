@@ -24,7 +24,7 @@ class SubmitPage {
   }
 
   async load() {
-    const bug = await setupBugModal();
+    const bug = await setupBugModal('SubmitForReview');
     if (!bug) {
       return;
     }

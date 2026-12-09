@@ -17,6 +17,9 @@ class MembersPage {
       this.showError(`Не удалось загрузить участников: ${error.message}`);
       return;
     }
+    if (this.me.role !== 'lead') {
+      document.querySelector('#members-body').closest('table').querySelector('thead th:last-child').remove();
+    }
     members.forEach((member) => this.renderRow(member));
     this.count.textContent = members.length;
   }
@@ -42,11 +45,12 @@ class MembersPage {
     row.querySelector('b').textContent = `${member.name} ${member.surname}`;
     row.querySelector('.em').textContent = member.email;
 
-    if (member.role === 'lead') {
+    if (this.me.role !== 'lead') {
+      row.children[2].remove();
+      row.children[1].textContent = member.roleName;
+    } else if (member.role === 'lead') {
       const label = member.email === this.me.email ? 'Тимлид · это вы' : 'Тимлид';
       row.children[1].innerHTML = `<span class="tag-gray">${label}</span>`;
-    } else if (this.me.role !== 'lead') {
-      row.children[1].textContent = member.roleName;
     } else {
       row.children[1].append(this.createRoleSelect(member));
       row.children[2].append(this.createDeleteButton(member, row));

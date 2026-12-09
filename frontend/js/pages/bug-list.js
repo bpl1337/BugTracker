@@ -93,7 +93,13 @@ class BugListPage {
     const overdue = list.filter((bug) => bug.overdue);
     const bugWord = this.plural(list.length, 'баг', 'бага', 'багов');
     const lateWord = this.plural(overdue.length, 'просрочен', 'просрочены', 'просрочено');
-    document.querySelector('#bug-summary').textContent = `${list.length} ${bugWord}, из них ${overdue.length} ${lateWord}`;
+    let summary = `${list.length} ${bugWord}, из них ${overdue.length} ${lateWord}`;
+    if (list.length === 0) {
+      summary = 'Багов не найдено';
+    } else if (overdue.length === 0) {
+      summary = `${list.length} ${bugWord}`;
+    }
+    document.querySelector('#bug-summary').textContent = summary;
   }
 
   plural(n, one, few, many) {
@@ -145,7 +151,7 @@ class BugListPage {
     this.clearRows();
     this.updateSummary(list);
     this.renderRows(list);
-    this.emptyRow.firstElementChild.textContent = 'Багов нет';
+    this.emptyRow.firstElementChild.textContent = query || this.filter !== 'All' ? 'Ничего не найдено' : 'Багов нет';
     this.emptyRow.classList.toggle('is-hidden', list.length > 0);
   }
 

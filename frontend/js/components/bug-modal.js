@@ -6,7 +6,7 @@ function bugPage(bugCode) {
   return `../bugs/bug.html?id=${encodeURIComponent(bugCode)}`;
 }
 
-async function setupBugModal() {
+async function setupBugModal(action) {
   const code = getBugCodeFromUrl();
   const back = bugPage(code);
 
@@ -33,10 +33,14 @@ async function setupBugModal() {
   if (sub) {
     sub.textContent = `${bug.code} · ${bug.title}`;
   }
+  if (action && !bug.allowedActions.includes(action)) {
+    showBugModalError('Это действие сейчас вам недоступно: его выполняет другая роль или у бага уже другой статус.', back);
+    return null;
+  }
   return bug;
 }
 
-function showBugModalError(text) {
+function showBugModalError(text, back = '../bugs/bugs.html') {
   const banner = document.createElement('div');
   banner.className = 'banner red u-mb-0';
   banner.textContent = text;
@@ -48,6 +52,6 @@ function showBugModalError(text) {
   }
   document.querySelectorAll('.modal-foot .btn:not(.secondary)').forEach((button) => button.classList.add('is-hidden'));
   document.querySelectorAll('.overlay, .modal .close, .modal-foot .btn.secondary').forEach((link) => {
-    link.href = '../bugs/bugs.html';
+    link.href = back;
   });
 }

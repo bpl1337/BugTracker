@@ -82,3 +82,24 @@
   font-size: 12px;
   color: var(--ink-2);
 }
+
+.bugs-table {
+  table-layout: fixed;
+}
+
+.bugs-table th:nth-child(1) {
+  width: 80px;
+}
+
+.bugs-table th:nth-child(3) {
+  width: 130px;
+}
+
+.bugs-table th:nth-child(4),
+.bugs-table th:nth-child(5) {
+  width: 170px;
+}
+
+.bugs-table th:nth-child(6) {
+  width: 180px;
+}

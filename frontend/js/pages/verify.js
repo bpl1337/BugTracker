@@ -21,7 +21,7 @@ class VerifyPage {
   }
 
   async load() {
-    const bug = await setupBugModal();
+    const bug = await setupBugModal('Verify');
     if (!bug) {
       return;
     }

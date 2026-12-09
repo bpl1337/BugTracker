@@ -20,7 +20,7 @@ class RejectPage {
   }
 
   async load() {
-    const bug = await setupBugModal();
+    const bug = await setupBugModal('Reject');
     if (!bug) {
       return;
     }

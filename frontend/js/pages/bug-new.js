@@ -24,6 +24,25 @@ class BugNewPage {
     this.errorText = this.errorBox.textContent;
     this.loadReleases();
     this.updatePriority();
+    this.checkRole();
+  }
+
+  async checkRole() {
+    try {
+      const me = await getCurrentUser();
+      if (me.role !== 'tester') {
+        this.showError('Баги могут заводить только тестировщики этого проекта.');
+        this.button.classList.add('disabled');
+      }
+    } catch (error) {
+      this.showLoadError(`Не удалось загрузить профиль: ${error.message}`);
+    }
+  }
+
+  showError(text) {
+    this.errorBox.textContent = text;
+    this.errorBox.classList.remove('is-hidden');
+    this.errorBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   async loadReleases() {
@@ -57,7 +76,7 @@ class BugNewPage {
 
       this.priority.querySelectorAll('option').forEach((option) => {
         if (option.value === suggested) {
-          option.textContent = `${option.value} · подставлен автоматически`;
+          option.textContent = `${option.value} · авто`;
         } else {
           option.textContent = option.value;
         }
@@ -76,6 +95,9 @@ class BugNewPage {
 
   async submit(e) {
     e.preventDefault();
+    if (this.button.classList.contains('disabled')) {
+      return;
+    }
     await runBusy(this.button, async () => {
       if (this.createdCode) {
         leavePage(`bug.html?id=${encodeURIComponent(this.createdCode)}&created=1`);
@@ -99,8 +121,7 @@ class BugNewPage {
       document.querySelector('#steps-field').classList.toggle('error', steps.length === 0);
 
       if (hasEmpty || steps.length === 0) {
-        this.errorBox.textContent = this.errorText;
-        this.errorBox.classList.remove('is-hidden');
+        this.showError(this.errorText);
         return;
       }
       this.errorBox.classList.add('is-hidden');
@@ -120,14 +141,12 @@ class BugNewPage {
         attachments: attachments
       });
       if (typeof bug === 'string') {
-        this.errorBox.textContent = bug;
-        this.errorBox.classList.remove('is-hidden');
+        this.showError(bug);
         return;
       }
       if (bug.attachmentErrors.length > 0) {
         this.createdCode = bug.code;
-        this.errorBox.textContent = `Баг ${bug.code} создан, но файлы не загрузились: ${bug.attachmentErrors.join('; ')}`;
-        this.errorBox.classList.remove('is-hidden');
+        this.showError(`Баг ${bug.code} создан, но файлы не загрузились: ${bug.attachmentErrors.join('; ')}`);
         this.button.textContent = 'Открыть баг';
         return;
       }

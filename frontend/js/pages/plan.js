@@ -32,7 +32,7 @@ class PlanPage {
   }
 
   async load() {
-    const bug = await setupBugModal();
+    const bug = await setupBugModal('Plan');
     if (!bug) {
       return;
     }

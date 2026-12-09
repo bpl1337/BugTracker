@@ -27,6 +27,7 @@ class ReleasesPage {
     const releases = await getReleases();
     releases.forEach((release) => this.renderRow(release));
     this.count.textContent = releases.length;
+    document.querySelector('#no-releases').classList.toggle('is-hidden', releases.length > 0);
   }
 
   renderRow(release) {
@@ -37,7 +38,6 @@ class ReleasesPage {
       <td></td>
       <td><span class="badge ${status.css}">${status.name}</span></td>
       <td class="muted"></td>
-      <td><a class="more" href="#">···</a></td>
     `;
     row.querySelector('b').textContent = release.version;
     if (release.date && release.status === 'Planning') {
@@ -49,7 +49,7 @@ class ReleasesPage {
       row.children[1].classList.add('muted');
     }
     row.children[3].textContent = release.fixed;
-    this.rows.append(row);
+    document.querySelector('#no-releases').before(row);
   }
 }
 

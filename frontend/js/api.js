@@ -812,14 +812,18 @@ async function addRelease(version, date) {
   if (!/^[0-9]+\.[0-9]+(\.[0-9]+)?$/.test(version)) {
     return 'version-format';
   }
-  const parsed = parseDate(date);
-  if (!parsed) {
-    return 'date-format';
+  let dueDate = null;
+  if (date) {
+    const parsed = parseDate(date);
+    if (!parsed) {
+      return 'date-format';
+    }
+    dueDate = displayToIso(parsed);
   }
   const project = await getProject();
   const result = await apiRequest('POST', `/api/projects/${encodeURIComponent(project.key)}/releases`, {
     version: version,
-    dueDate: displayToIso(parsed)
+    dueDate: dueDate
   });
   if (result.ok) {
     return mapRelease(result.data);

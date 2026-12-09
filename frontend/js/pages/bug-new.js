@@ -12,6 +12,9 @@ class BugNewPage {
 
     this.button.addEventListener('click', (e) => this.submit(e));
     this.title.addEventListener('input', () => this.scheduleSimilar());
+    document.querySelector('#steps-field').addEventListener('input', () => {
+      document.querySelector('#steps-field').classList.remove('error');
+    });
     this.addStepLink.addEventListener('click', (e) => {
       e.preventDefault();
       this.addStep();
@@ -24,9 +27,19 @@ class BugNewPage {
   }
 
   async loadReleases() {
-    const releases = await getReleases();
     const select = document.querySelector('#rel');
-    select.replaceChildren(...releases.map((release) => new Option(release.version, release.version)));
+    let releases = [];
+    try {
+      releases = await getReleases();
+    } catch (error) {
+      this.showLoadError(`Не удалось загрузить релизы: ${error.message}`);
+    }
+    select.replaceChildren(new Option('— не указан', ''), ...releases.map((release) => new Option(release.version, release.version)));
+  }
+
+  showLoadError(text) {
+    this.errorBox.textContent = text;
+    this.errorBox.classList.remove('is-hidden');
   }
 
   addStep() {
@@ -39,16 +52,20 @@ class BugNewPage {
   }
 
   async updatePriority() {
-    const suggested = await suggestPriority(this.severity.value);
+    try {
+      const suggested = await suggestPriority(this.severity.value);
 
-    this.priority.querySelectorAll('option').forEach((option) => {
-      if (option.value === suggested) {
-        option.textContent = `${option.value} · подставлен автоматически`;
-      } else {
-        option.textContent = option.value;
-      }
-    });
-    this.priority.value = suggested;
+      this.priority.querySelectorAll('option').forEach((option) => {
+        if (option.value === suggested) {
+          option.textContent = `${option.value} · подставлен автоматически`;
+        } else {
+          option.textContent = option.value;
+        }
+      });
+      this.priority.value = suggested;
+    } catch (error) {
+      this.showLoadError(`Не удалось подобрать приоритет: ${error.message}`);
+    }
 
     if (this.severity.value === 'Blocker') {
       this.severity.classList.add('danger-text');
@@ -59,60 +76,63 @@ class BugNewPage {
 
   async submit(e) {
     e.preventDefault();
-    if (this.createdCode) {
-      location.href = `bug.html?id=${encodeURIComponent(this.createdCode)}&created=1`;
-      return;
-    }
-    let hasEmpty = false;
-
-    this.fields.forEach((input) => {
-      const field = input.closest('.field');
-      if (input.value.trim() === '') {
-        field.classList.add('error');
-        hasEmpty = true;
-      } else {
-        field.classList.remove('error');
+    await runBusy(this.button, async () => {
+      if (this.createdCode) {
+        leavePage(`bug.html?id=${encodeURIComponent(this.createdCode)}&created=1`);
+        return;
       }
+      let hasEmpty = false;
+
+      this.fields.forEach((input) => {
+        const field = input.closest('.field');
+        if (input.value.trim() === '') {
+          field.classList.add('error');
+          hasEmpty = true;
+        } else {
+          field.classList.remove('error');
+        }
+      });
+
+      const steps = [...document.querySelectorAll('#steps-field .step-row input')]
+        .map((input) => input.value.trim())
+        .filter((step) => step !== '');
+      document.querySelector('#steps-field').classList.toggle('error', steps.length === 0);
+
+      if (hasEmpty || steps.length === 0) {
+        this.errorBox.textContent = this.errorText;
+        this.errorBox.classList.remove('is-hidden');
+        return;
+      }
+      this.errorBox.classList.add('is-hidden');
+      const attachments = [...document.querySelectorAll('.dropzone .file-chip')]
+        .map((chip) => chip.file)
+        .filter((file) => file);
+
+      const bug = await createBug({
+        title: this.title.value.trim(),
+        description: document.querySelector('#desc').value.trim(),
+        steps: steps,
+        expected: document.querySelector('#exp').value.trim(),
+        actual: document.querySelector('#act').value.trim(),
+        severity: this.severity.value,
+        priority: this.priority.value,
+        foundIn: document.querySelector('#rel').value,
+        attachments: attachments
+      });
+      if (typeof bug === 'string') {
+        this.errorBox.textContent = bug;
+        this.errorBox.classList.remove('is-hidden');
+        return;
+      }
+      if (bug.attachmentErrors.length > 0) {
+        this.createdCode = bug.code;
+        this.errorBox.textContent = `Баг ${bug.code} создан, но файлы не загрузились: ${bug.attachmentErrors.join('; ')}`;
+        this.errorBox.classList.remove('is-hidden');
+        this.button.textContent = 'Открыть баг';
+        return;
+      }
+      leavePage(`bug.html?id=${encodeURIComponent(bug.code)}&created=1`);
     });
-
-    if (hasEmpty) {
-      this.errorBox.textContent = this.errorText;
-      this.errorBox.classList.remove('is-hidden');
-      return;
-    }
-    this.errorBox.classList.add('is-hidden');
-
-    const steps = [...document.querySelectorAll('#steps-field .step-row input')]
-      .map((input) => input.value.trim())
-      .filter((step) => step !== '');
-    const attachments = [...document.querySelectorAll('.dropzone .file-chip')]
-      .map((chip) => chip.file)
-      .filter((file) => file);
-
-    const bug = await createBug({
-      title: this.title.value.trim(),
-      description: document.querySelector('#desc').value.trim(),
-      steps: steps,
-      expected: document.querySelector('#exp').value.trim(),
-      actual: document.querySelector('#act').value.trim(),
-      severity: this.severity.value,
-      priority: this.priority.value,
-      foundIn: document.querySelector('#rel').value,
-      attachments: attachments
-    });
-    if (typeof bug === 'string') {
-      this.errorBox.textContent = bug;
-      this.errorBox.classList.remove('is-hidden');
-      return;
-    }
-    if (bug.attachmentErrors.length > 0) {
-      this.createdCode = bug.code;
-      this.errorBox.textContent = `Баг ${bug.code} создан, но файлы не загрузились: ${bug.attachmentErrors.join('; ')}`;
-      this.errorBox.classList.remove('is-hidden');
-      this.button.textContent = 'Открыть баг';
-      return;
-    }
-    location.href = `bug.html?id=${encodeURIComponent(bug.code)}&created=1`;
   }
 
   scheduleSimilar() {

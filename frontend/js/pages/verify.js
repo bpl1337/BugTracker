@@ -49,21 +49,23 @@ class VerifyPage {
 
   async verify(e) {
     e.preventDefault();
-    const result = await verifyFix(this.bugCode, {
-      result: this.result,
-      release: this.release.value,
-      reason: this.reason.value.trim()
-    });
+    await runBusy(this.button, async () => {
+      const result = await verifyFix(this.bugCode, {
+        result: this.result,
+        release: this.release.value,
+        reason: this.reason.value.trim()
+      });
 
-    if (result === 'saved') {
-      location.href = bugPage(this.bugCode);
-    } else if (result === 'reason-required') {
-      showFieldError(this.reasonField, 'Напишите, что всё ещё не работает.');
-    } else if (this.result === 'NotFixed') {
-      showFieldError(this.reasonField, result);
-    } else {
-      showFieldError(this.release.closest('.field'), result);
-    }
+      if (result === 'saved') {
+        leavePage(bugPage(this.bugCode));
+      } else if (result === 'reason-required') {
+        showFieldError(this.reasonField, 'Напишите, что всё ещё не работает.');
+      } else if (this.result === 'NotFixed') {
+        showFieldError(this.reasonField, result);
+      } else {
+        showFieldError(this.release.closest('.field'), result);
+      }
+    });
   }
 }
 

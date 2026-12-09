@@ -33,29 +33,43 @@ class ProjectNewPage {
 
   async create(e) {
     e.preventDefault();
-    const result = await createProject(
-      this.name.value.trim(),
-      this.key.value,
-      this.repo.value.trim(),
-      this.desc.value.trim()
-    );
+    await runBusy(this.button, async () => {
+      if (this.key.value.trim() === '') {
+        this.showKeyError('Укажите ключ проекта.');
+        return;
+      }
+      const result = await createProject(
+        this.name.value.trim(),
+        this.key.value,
+        this.repo.value.trim(),
+        this.desc.value.trim()
+      );
 
-    if (result === 'created') {
-      location.href = this.button.href;
-      return;
-    }
+      if (result === 'created') {
+        leavePage(this.button.href);
+        return;
+      }
 
-    if (result === 'name-required') {
-      showFieldError(this.name.closest('.field'), 'Укажите название проекта.');
-      return;
-    }
-    if (result !== 'taken') {
-      this.keyError.textContent = result;
+      if (result === 'name-required') {
+        showFieldError(this.name.closest('.field'), 'Укажите название проекта.');
+        return;
+      }
+      if (result !== 'taken') {
+        this.showKeyError(result);
+        return;
+      }
+      this.showKeyError(result);
+      this.button.classList.add('disabled');
+    });
+  }
+
+  showKeyError(text) {
+    if (text !== 'taken') {
+      this.keyError.textContent = text;
     }
     this.keyField.classList.add('error');
     this.key.classList.add('error');
     this.keyError.classList.remove('is-hidden');
-    this.button.classList.add('disabled');
   }
 }
 

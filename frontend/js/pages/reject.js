@@ -23,17 +23,25 @@ class RejectPage {
     if (!bug) {
       return;
     }
-    const others = (await getBugs())
-      .filter((item) => item.code !== bug.code)
-      .map((item) => ({ value: item.code, text: `${item.code} · ${item.title}` }));
-    fillSelect(this.duplicate, others, '— Выберите баг');
+    let failure = '';
+    try {
+      const others = (await getBugs())
+        .filter((item) => item.code !== bug.code)
+        .map((item) => ({ value: item.code, text: `${item.code} · ${item.title}` }));
+      fillSelect(this.duplicate, others, '— Выберите баг');
 
-    const similar = await findSimilar(bug.title);
-    const best = similar.find((item) => item.code !== bug.code);
-    this.duplicate.value = best ? best.code : '';
+      const similar = await findSimilar(bug.title);
+      const best = similar.find((item) => item.code !== bug.code);
+      this.duplicate.value = best ? best.code : '';
+    } catch (error) {
+      failure = error && error.message ? error.message : String(error);
+    }
     this.comment.value = '';
     this.note.textContent = `Баг перейдёт в статус «Отклонён». ${bug.author} (автор) получит уведомление.`;
     this.updateFields();
+    if (failure) {
+      showFieldError(this.duplicateField, failure);
+    }
   }
 
   updateFields() {
@@ -60,23 +68,25 @@ class RejectPage {
 
   async reject(e) {
     e.preventDefault();
-    const result = await rejectBug(this.bugCode, {
-      reason: this.reason.value,
-      duplicateOf: this.duplicate.value,
-      comment: this.comment.value.trim()
-    });
+    await runBusy(this.button, async () => {
+      const result = await rejectBug(this.bugCode, {
+        reason: this.reason.value,
+        duplicateOf: this.duplicate.value,
+        comment: this.comment.value.trim()
+      });
 
-    if (result === 'rejected') {
-      location.href = bugPage(this.bugCode);
-    } else if (result === 'duplicate-required') {
-      showFieldError(this.duplicateField, 'Выберите баг, дубликатом которого является этот.');
-    } else if (result === 'comment-required') {
-      showFieldError(this.comment.closest('.field'), 'Напишите комментарий: автор должен понять причину.');
-    } else if (this.reason.value === 'Duplicate') {
-      showFieldError(this.duplicateField, result);
-    } else {
-      showFieldError(this.comment.closest('.field'), result);
-    }
+      if (result === 'rejected') {
+        leavePage(bugPage(this.bugCode));
+      } else if (result === 'duplicate-required') {
+        showFieldError(this.duplicateField, 'Выберите баг, дубликатом которого является этот.');
+      } else if (result === 'comment-required') {
+        showFieldError(this.comment.closest('.field'), 'Напишите комментарий: автор должен понять причину.');
+      } else if (this.reason.value === 'Duplicate') {
+        showFieldError(this.duplicateField, result);
+      } else {
+        showFieldError(this.comment.closest('.field'), result);
+      }
+    });
   }
 }
 

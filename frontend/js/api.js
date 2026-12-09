@@ -345,14 +345,14 @@ async function getCounts() {
 }
 
 async function getUnreadCount() {
-  const result = await authorizedRequest('GET', '/api/notifications/unread-count');
-  return result.ok ? result.data.count : 0;
+  const result = await apiRequest('GET', '/api/notifications/unread-count');
+  return result.ok ? result.data.count : null;
 }
 
 async function getNotifications() {
   const result = await authorizedRequest('GET', '/api/notifications');
   if (!result.ok) {
-    return [];
+    throw new Error(result.error);
   }
   return result.data.map((item) => ({
     id: item.id,
@@ -566,8 +566,17 @@ async function bugsUrl() {
   return `/api/projects/${encodeURIComponent(project.key)}/bugs`;
 }
 
-async function getBugs() {
-  const result = await authorizedRequest('GET', await bugsUrl());
+async function getBugs(filter, query) {
+  const params = new URLSearchParams();
+  if (filter && filter !== 'All') {
+    params.set('filter', filter);
+  }
+  if (typeof query === 'string' && query !== '') {
+    params.set('query', query);
+  }
+  const queryString = params.toString();
+  const url = await bugsUrl();
+  const result = await authorizedRequest('GET', queryString ? `${url}?${queryString}` : url);
   if (!result.ok) {
     throw new Error(result.error);
   }
@@ -728,7 +737,7 @@ const clientRoles = { lead: 'Teamlead', developer: 'Developer', tester: 'Tester'
 
 async function getMembers() {
   const project = await getProject();
-  const result = await apiRequest('GET', `/api/projects/${encodeURIComponent(project.key)}/members`);
+  const result = await authorizedRequest('GET', `/api/projects/${encodeURIComponent(project.key)}/members`);
   if (!result.ok) {
     throw new Error(result.error);
   }
@@ -744,7 +753,7 @@ async function getMembers() {
 
 async function addMember(email, role) {
   const project = await getProject();
-  const result = await apiRequest('POST', `/api/projects/${encodeURIComponent(project.key)}/members`, {
+  const result = await authorizedRequest('POST', `/api/projects/${encodeURIComponent(project.key)}/members`, {
     email: email,
     role: clientRoles[role]
   });
@@ -759,7 +768,7 @@ async function addMember(email, role) {
 
 async function changeMemberRole(userId, role) {
   const project = await getProject();
-  const result = await apiRequest('PUT', `/api/projects/${encodeURIComponent(project.key)}/members/${encodeURIComponent(userId)}/role`, {
+  const result = await authorizedRequest('PUT', `/api/projects/${encodeURIComponent(project.key)}/members/${encodeURIComponent(userId)}/role`, {
     role: clientRoles[role]
   });
   if (result.ok) {
@@ -770,7 +779,7 @@ async function changeMemberRole(userId, role) {
 
 async function removeMember(userId) {
   const project = await getProject();
-  const result = await apiRequest('DELETE', `/api/projects/${encodeURIComponent(project.key)}/members/${encodeURIComponent(userId)}`);
+  const result = await authorizedRequest('DELETE', `/api/projects/${encodeURIComponent(project.key)}/members/${encodeURIComponent(userId)}`);
   if (result.ok) {
     return 'removed';
   }
@@ -787,7 +796,7 @@ function mapRelease(release) {
 
 async function getReleases() {
   const project = await getProject();
-  const result = await apiRequest('GET', `/api/projects/${encodeURIComponent(project.key)}/releases`);
+  const result = await authorizedRequest('GET', `/api/projects/${encodeURIComponent(project.key)}/releases`);
   if (!result.ok) {
     throw new Error(result.error);
   }
@@ -822,7 +831,7 @@ async function addRelease(version, date) {
     dueDate = displayToIso(parsed);
   }
   const project = await getProject();
-  const result = await apiRequest('POST', `/api/projects/${encodeURIComponent(project.key)}/releases`, {
+  const result = await authorizedRequest('POST', `/api/projects/${encodeURIComponent(project.key)}/releases`, {
     version: version,
     dueDate: dueDate
   });

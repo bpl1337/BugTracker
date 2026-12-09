@@ -9,6 +9,7 @@ class MembersPage {
 
   async load() {
     this.me = await getCurrentUser();
+    document.querySelector('#member-add').classList.toggle('is-hidden', this.me.role !== 'lead');
     let members;
     try {
       members = await getMembers();

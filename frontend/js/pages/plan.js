@@ -13,6 +13,7 @@ class PlanPage {
     this.error = document.querySelector('#plan-error');
 
     this.priority.addEventListener('change', () => this.suggest());
+    this.release.addEventListener('change', () => clearFieldError(this.release.closest('.field')));
     this.deadline.addEventListener('input', () => this.clearDeadlineError('Формат: ДД.ММ.ГГГГ'));
     this.note.addEventListener('input', () => this.clearNoteError());
     this.basis.addEventListener('change', () => this.clearNoteError());
@@ -26,18 +27,26 @@ class PlanPage {
     if (!bug) {
       return;
     }
-    fillSelect(this.release, await releaseOptions(true));
-    if (bug.planRelease) {
-      this.release.value = bug.planRelease;
+    try {
+      fillSelect(this.release, await releaseOptions(true));
+      if (bug.planRelease) {
+        this.release.value = bug.planRelease;
+      }
+    } catch (error) {
+      this.showError(error);
     }
 
-    const members = await getMembers();
-    const developers = members
-      .filter((member) => member.role === 'developer')
-      .map((member) => ({ value: member.userId, text: `${member.name} (${member.roleName})` }));
-    fillSelect(this.assignee, developers, '— Не назначен');
-    const current = members.find((member) => `${member.name} ${member.surname}` === bug.assignee);
-    this.assignee.value = current ? current.userId : '';
+    try {
+      const members = await getMembers();
+      const developers = members
+        .filter((member) => member.role === 'developer')
+        .map((member) => ({ value: member.userId, text: `${member.name} (${member.roleName})` }));
+      fillSelect(this.assignee, developers, '— Не назначен');
+      const current = members.find((member) => `${member.name} ${member.surname}` === bug.assignee);
+      this.assignee.value = current ? current.userId : '';
+    } catch (error) {
+      this.showError(error);
+    }
 
     this.priority.value = bug.priority;
     if (bug.priorityBasis) {
@@ -53,9 +62,18 @@ class PlanPage {
   }
 
   async suggest() {
-    const date = await suggestDeadline(this.priority.value);
-    this.deadline.value = date;
-    this.clearDeadlineError(`${date} · предложен для ${this.priority.value}`);
+    try {
+      const date = await suggestDeadline(this.priority.value);
+      this.deadline.value = date;
+      this.clearDeadlineError(`${date} · предложен для ${this.priority.value}`);
+    } catch (error) {
+      this.showError(error);
+    }
+  }
+
+  showError(error) {
+    this.error.textContent = error && error.message ? error.message : String(error);
+    this.error.classList.remove('is-hidden');
   }
 
   clearDeadlineError(hint) {
@@ -72,33 +90,38 @@ class PlanPage {
 
   async save(e) {
     e.preventDefault();
-    this.error.classList.add('is-hidden');
-    const result = await planBug(this.bugCode, {
-      priority: this.priority.value,
-      basis: this.basis.value,
-      note: this.note.value.trim(),
-      release: this.release.value,
-      deadline: this.deadline.value,
-      assignee: this.assignee.value
+    await runBusy(this.button, async () => {
+      this.error.classList.add('is-hidden');
+      if (this.release.value === '') {
+        showFieldError(this.release.closest('.field'), 'Выберите релиз (создайте его на вкладке «Релизы»).');
+        return;
+      }
+      const result = await planBug(this.bugCode, {
+        priority: this.priority.value,
+        basis: this.basis.value,
+        note: this.note.value.trim(),
+        release: this.release.value,
+        deadline: this.deadline.value,
+        assignee: this.assignee.value
+      });
+
+      if (result === 'planned') {
+        leavePage(bugPage(this.bugCode));
+        return;
+      }
+
+      if (result === 'note-required') {
+        showFieldError(this.note.closest('.field'), 'Напишите пояснение: выбрано основание «Другое».');
+        this.button.classList.add('disabled');
+      } else if (result === 'deadline-format') {
+        this.deadlineField.classList.add('error');
+        this.deadlineMsg.className = 'err';
+        this.deadlineMsg.textContent = 'Введите дату в формате ДД.ММ.ГГГГ, например 08.10.2026.';
+        this.button.classList.add('disabled');
+      } else {
+        this.showError(result);
+      }
     });
-
-    if (result === 'planned') {
-      location.href = bugPage(this.bugCode);
-      return;
-    }
-
-    if (result === 'note-required') {
-      showFieldError(this.note.closest('.field'), 'Напишите пояснение: выбрано основание «Другое».');
-      this.button.classList.add('disabled');
-    } else if (result === 'deadline-format') {
-      this.deadlineField.classList.add('error');
-      this.deadlineMsg.className = 'err';
-      this.deadlineMsg.textContent = 'Введите дату в формате ДД.ММ.ГГГГ, например 08.10.2026.';
-      this.button.classList.add('disabled');
-    } else {
-      this.error.textContent = result;
-      this.error.classList.remove('is-hidden');
-    }
   }
 }
 

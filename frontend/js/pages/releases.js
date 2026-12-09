@@ -18,6 +18,12 @@ class ReleasesPage {
   }
 
   async load() {
+    getCurrentUser()
+      .then((me) => {
+        document.querySelector('#release-add').classList.toggle('is-hidden', me.role !== 'lead');
+      })
+      .catch(() => {});
+
     if (new URLSearchParams(location.search).get('created') === '1') {
       const project = await getProject();
       this.banner.querySelector('b').textContent = project.name;

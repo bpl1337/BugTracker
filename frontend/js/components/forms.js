@@ -40,3 +40,26 @@ async function releaseOptions(onlyPlanned) {
     .filter((release) => !onlyPlanned || release.status === 'Planning')
     .map((release) => ({ value: release.version, text: release.label }));
 }
+
+let leavingPage = false;
+
+function leavePage(url) {
+  leavingPage = true;
+  location.href = url;
+}
+
+async function runBusy(button, action) {
+  if (button.classList.contains('busy')) {
+    return undefined;
+  }
+  button.classList.add('busy');
+  button.setAttribute('aria-busy', 'true');
+  try {
+    return await action();
+  } finally {
+    if (!leavingPage) {
+      button.classList.remove('busy');
+      button.removeAttribute('aria-busy');
+    }
+  }
+}

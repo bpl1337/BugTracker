@@ -104,25 +104,27 @@ class SubmitPage {
 
   async submit(e) {
     e.preventDefault();
-    const result = await submitFix(this.bugCode, {
-      release: this.release.value,
-      links: this.getLinks(),
-      comment: this.comment.value.trim()
+    await runBusy(this.button, async () => {
+      const result = await submitFix(this.bugCode, {
+        release: this.release.value,
+        links: this.getLinks(),
+        comment: this.comment.value.trim()
+      });
+
+      if (result === 'submitted') {
+        leavePage(bugPage(this.bugCode));
+        return;
+      }
+
+      if (!this.warn) {
+        this.warn = document.createElement('div');
+        this.warn.className = 'banner yellow u-mb-0';
+        this.warn.textContent = this.warnText;
+        this.comment.closest('.field').after(this.warn);
+      }
+      this.warn.textContent = result === 'incomplete' ? this.warnText : result;
+      this.warn.classList.remove('is-hidden');
     });
-
-    if (result === 'submitted') {
-      location.href = bugPage(this.bugCode);
-      return;
-    }
-
-    if (!this.warn) {
-      this.warn = document.createElement('div');
-      this.warn.className = 'banner yellow u-mb-0';
-      this.warn.textContent = this.warnText;
-      this.comment.closest('.field').after(this.warn);
-    }
-    this.warn.textContent = result === 'incomplete' ? this.warnText : result;
-    this.warn.classList.remove('is-hidden');
   }
 }
 

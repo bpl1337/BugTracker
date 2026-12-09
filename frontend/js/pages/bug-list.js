@@ -4,6 +4,8 @@ class BugListPage {
     this.emptyRow = document.querySelector('#no-bugs');
     this.search = document.querySelector('#bug-search');
     this.filter = 'All';
+    this.requestId = 0;
+    this.timer = null;
 
     this.chips.forEach((chip) => {
       chip.addEventListener('click', (e) => {
@@ -16,27 +18,38 @@ class BugListPage {
   }
 
   async load() {
+    const requestId = ++this.requestId;
     let list;
     try {
-      list = await getBugs();
+      const [me, bugs] = await Promise.all([getCurrentUser(), getBugs()]);
+      list = bugs;
+      document.querySelector('#bug-add').classList.toggle('is-hidden', me.role !== 'tester');
     } catch (error) {
       document.querySelector('#bug-summary').textContent = '';
-      this.emptyRow.firstElementChild.textContent = `Не удалось загрузить баги: ${error.message}`;
-      this.emptyRow.classList.remove('is-hidden');
+      if (requestId === this.requestId) {
+        this.showEmpty(`Не удалось загрузить баги: ${error.message}`);
+      }
       return;
     }
-    this.me = (await getCurrentUser()).fullName;
-    this.renderRows(list);
     this.updateCounts(list);
-    this.rows = document.querySelectorAll('#bug-rows tr[data-filters]');
-    this.search.addEventListener('input', () => this.applyFilters());
+    if (requestId === this.requestId) {
+      this.renderRows(list);
+      this.emptyRow.classList.toggle('is-hidden', list.length > 0);
+    }
+    this.search.addEventListener('input', () => {
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.applyFilters(), 300);
+    });
+  }
+
+  showEmpty(text) {
+    this.emptyRow.firstElementChild.textContent = text;
+    this.emptyRow.classList.remove('is-hidden');
   }
 
   renderRows(list) {
     list.forEach((bug) => {
       const row = document.createElement('tr');
-      row.dataset.filters = this.getFilters(bug);
-      row.dataset.search = `${bug.code} ${bug.title}`.toLowerCase();
       const safeCode = this.escape(bug.code);
       const safeTitle = this.escape(bug.title);
       const safeAssignee = this.escape(bug.assignee || '—');
@@ -98,26 +111,6 @@ class BugListPage {
       .replaceAll("'", '&#39;');
   }
 
-  getFilters(bug) {
-    let filters = 'All';
-    if (bug.assignee === this.me) {
-      filters += ' Mine';
-    }
-    if (bug.assignee === null) {
-      filters += ' Free';
-    }
-    if (bug.status === 'New') {
-      filters += ' NeedsTriage';
-    }
-    if (bug.status === 'Review') {
-      filters += ' AwaitingReview';
-    }
-    if (bug.overdue) {
-      filters += ' Overdue';
-    }
-    return filters;
-  }
-
   selectChip(chip) {
     this.chips.forEach((item) => item.classList.remove('active'));
     chip.classList.add('active');
@@ -125,26 +118,31 @@ class BugListPage {
     this.applyFilters();
   }
 
-  applyFilters() {
-    const query = this.search.value.trim().toLowerCase();
-
-    let count = 0;
-    this.rows.forEach((row) => {
-      const fitsChip = row.dataset.filters.includes(this.filter);
-      const fitsSearch = row.dataset.search.includes(query);
-      if (fitsChip && fitsSearch) {
-        row.classList.remove('is-hidden');
-        count++;
-      } else {
-        row.classList.add('is-hidden');
+  async applyFilters() {
+    clearTimeout(this.timer);
+    const requestId = ++this.requestId;
+    const query = this.search.value.trim();
+    let list;
+    try {
+      list = await getBugs(this.filter, query);
+    } catch (error) {
+      if (requestId === this.requestId) {
+        this.clearRows();
+        this.showEmpty(`Не удалось загрузить баги: ${error.message}`);
       }
-    });
-
-    if (count === 0) {
-      this.emptyRow.classList.remove('is-hidden');
-    } else {
-      this.emptyRow.classList.add('is-hidden');
+      return;
     }
+    if (requestId !== this.requestId) {
+      return;
+    }
+    this.clearRows();
+    this.renderRows(list);
+    this.emptyRow.firstElementChild.textContent = 'Багов нет';
+    this.emptyRow.classList.toggle('is-hidden', list.length > 0);
+  }
+
+  clearRows() {
+    document.querySelectorAll('#bug-rows tr:not(#no-bugs)').forEach((row) => row.remove());
   }
 }
 

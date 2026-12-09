@@ -60,6 +60,12 @@
   cursor: default;
 }
 
+.btn.busy {
+  pointer-events: none;
+  opacity: .6;
+  cursor: progress;
+}
+
 .btn.secondary.disabled {
   background: #fff;
   color: #b5b9c2;

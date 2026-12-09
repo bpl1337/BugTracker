@@ -91,7 +91,14 @@ class Header {
     this.closeMenu();
     this.bellMenu.classList.remove('is-hidden');
     this.bell.setAttribute('aria-expanded', 'true');
-    this.renderNotifications(await getNotifications());
+    try {
+      this.renderNotifications(await getNotifications());
+    } catch (error) {
+      const empty = document.createElement('div');
+      empty.className = 'notif-empty';
+      empty.textContent = 'Не удалось загрузить уведомления';
+      this.bellMenu.replaceChildren(empty);
+    }
   }
 
   closeBell() {
@@ -154,7 +161,7 @@ class Header {
 
   setBellCount(count) {
     const bell = this.bar.querySelector('.bell .count');
-    if (bell) {
+    if (bell && count !== null) {
       bell.textContent = count;
       bell.classList.toggle('is-hidden', count === 0);
     }
@@ -209,7 +216,20 @@ class Header {
 
     if (this.bell) {
       this.setBellCount(await getUnreadCount());
+      this.startPolling();
     }
+  }
+
+  startPolling() {
+    if (this.pollTimer || window !== window.top) {
+      return;
+    }
+    this.pollTimer = setInterval(async () => {
+      if (document.hidden) {
+        return;
+      }
+      this.setBellCount(await getUnreadCount());
+    }, 45000);
   }
 
   setCount(tabs, page, count) {

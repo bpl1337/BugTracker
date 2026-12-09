@@ -51,13 +51,18 @@ class BugCardPage {
   }
 
   async load() {
-    this.bug = await getBug(this.bugCode);
-    if (!this.bug) {
-      document.querySelector('main').replaceChildren(el('div', 'card card-pad', `Баг ${this.bugCode || ''} не найден.`));
+    try {
+      this.bug = await getBug(this.bugCode);
+      if (!this.bug) {
+        document.querySelector('main').replaceChildren(el('div', 'card card-pad', `Баг ${this.bugCode || ''} не найден.`));
+        return;
+      }
+      this.me = await getCurrentUser();
+      this.roles = await this.loadRoles();
+    } catch (error) {
+      document.querySelector('main').replaceChildren(el('div', 'card card-pad', `Не удалось загрузить баг: ${error.message}`));
       return;
     }
-    this.me = await getCurrentUser();
-    this.roles = await this.loadRoles();
 
     this.renderTitle();
     this.renderActions();
@@ -101,12 +106,16 @@ class BugCardPage {
       const button = el('a', `btn ${action.css || ''}`.trim(), action.text);
       if (action.take) {
         button.href = '#';
-        button.addEventListener('click', (e) => this.take(e));
+        button.addEventListener('click', (e) => this.take(e, button));
       } else {
         button.href = `${action.page}?id=${encodeURIComponent(this.bug.code)}`;
       }
       bar.append(this.wrapAction(button, action.who));
     });
+
+    if (allowed.includes('AssignResponsible')) {
+      bar.append(this.assignControl());
+    }
 
     const comment = el('a', 'btn secondary', 'Комментировать');
     comment.href = '#comments';
@@ -116,6 +125,46 @@ class BugCardPage {
     }
     this.form.classList.toggle('is-hidden', !allowed.includes('AddComment'));
     bar.append(el('span', 'note', state.note));
+  }
+
+  assignControl() {
+    const box = el('div', 'act');
+    box.append(el('span', 'who', 'Назначить ответственного'));
+    this.loadDevelopers().then((developers) => {
+      const select = el('select', 'select');
+      fillSelect(select, developers, '— Выберите разработчика');
+      const button = el('a', 'btn secondary', 'Назначить');
+      button.href = '#';
+      button.addEventListener('click', (e) => this.assign(e, button, select));
+      box.append(select, button);
+    }).catch((error) => {
+      box.append(el('span', 'note', error.message));
+    });
+    return box;
+  }
+
+  async loadDevelopers() {
+    const members = await getMembers();
+    return members
+      .filter((member) => member.role === 'developer')
+      .map((member) => ({ value: member.userId, text: `${member.name} ${member.surname}` }));
+  }
+
+  async assign(e, button, select) {
+    e.preventDefault();
+    await runBusy(button, async () => {
+      if (!select.value) {
+        this.showError('Выберите разработчика');
+        return;
+      }
+      const result = await assignBug(this.bugCode, select.value);
+      if (result !== 'assigned') {
+        this.showError(result);
+        return;
+      }
+      this.clearError();
+      await this.load();
+    });
   }
 
   wrapAction(button, who) {
@@ -278,9 +327,13 @@ class BugCardPage {
   }
 
   showToast() {
-    if (new URLSearchParams(location.search).get('created') !== '1') {
+    const params = new URLSearchParams(location.search);
+    if (params.get('created') !== '1') {
       return;
     }
+    params.delete('created');
+    const query = params.toString();
+    history.replaceState(null, '', `${location.pathname}${query ? `?${query}` : ''}${location.hash}`);
     const toast = el('div', 'toast');
     const text = el('span');
     text.append('Баг ', el('b', '', this.bug.code), ' создан, тимлид уведомлён');
@@ -305,16 +358,18 @@ class BugCardPage {
 
   async send(e) {
     e.preventDefault();
-    const result = await addComment(this.bugCode, this.textarea.value.trim());
-    if (typeof result === 'string') {
-      this.showError(result);
-      return;
-    }
-    this.clearError();
-    this.textarea.value = '';
-    this.updateButton();
-    this.bug = await getBug(this.bugCode);
-    this.renderComments();
+    await runBusy(this.sendButton, async () => {
+      const result = await addComment(this.bugCode, this.textarea.value.trim());
+      if (typeof result === 'string') {
+        this.showError(result);
+        return;
+      }
+      this.clearError();
+      this.textarea.value = '';
+      this.updateButton();
+      this.bug = await getBug(this.bugCode);
+      this.renderComments();
+    });
   }
 
   showError(text) {
@@ -332,15 +387,17 @@ class BugCardPage {
     }
   }
 
-  async take(e) {
+  async take(e, button) {
     e.preventDefault();
-    const result = await takeBug(this.bugCode);
-    if (result !== 'taken') {
-      this.showError(result);
-      return;
-    }
-    this.clearError();
-    await this.load();
+    await runBusy(button, async () => {
+      const result = await takeBug(this.bugCode);
+      if (result !== 'taken') {
+        this.showError(result);
+        return;
+      }
+      this.clearError();
+      await this.load();
+    });
   }
 }
 

@@ -340,6 +340,11 @@ async function getCounts() {
   };
 }
 
+async function getUnreadCount() {
+  const result = await authorizedRequest('GET', '/api/notifications/unread-count');
+  return result.ok ? result.data.count : 0;
+}
+
 const serverStatuses = { InReview: 'Review', NeedsRework: 'Rework' };
 const clientStatuses = { Review: 'InReview', Rework: 'NeedsRework' };
 

@@ -87,6 +87,13 @@ class Header {
       this.setCount(tabs, 'releases.html', counts.releases);
       this.setCount(tabs, 'members.html', counts.members);
     }
+
+    const bell = this.bar.querySelector('.bell .count');
+    if (bell) {
+      const unread = await getUnreadCount();
+      bell.textContent = unread;
+      bell.classList.toggle('is-hidden', unread === 0);
+    }
   }
 
   setCount(tabs, page, count) {

@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using BugTracker.Domain.Exceptions;
+using BugTracker.Domain.Validation;
 
 namespace BugTracker.Domain.Entities;
 
@@ -24,7 +25,7 @@ public class Release
 
     private Release() { }
 
-    public void Update(Teamlead by, string version, DateOnly? dueDate)
+    public void Update(Teamlead by, string? version, DateOnly? dueDate)
     {
         EnsureActiveTeamlead(by);
 
@@ -32,7 +33,7 @@ public class Release
         if (Project.Releases.Any(r => r != this && r.Version == version))
             throw new DomainException($"Релиз {version} уже есть в проекте.");
 
-        if (!IsReleased && dueDate is not null && dueDate < DateOnly.FromDateTime(DateTime.UtcNow))
+        if (!IsReleased && dueDate is not null && dueDate < AppClock.Today)
             throw new DomainException("Дата релиза не может быть в прошлом.");
 
         Version = version;
@@ -42,19 +43,19 @@ public class Release
     public void MarkReleased(Teamlead by)
     {
         EnsureActiveTeamlead(by);
+        if (IsReleased)
+            throw new DomainException($"Релиз {Version} уже выпущен.");
+
         IsReleased = true;
     }
 
-    internal static string NormalizeVersion(string version)
+    internal static string NormalizeVersion(string? version)
     {
-        if (string.IsNullOrWhiteSpace(version))
-            throw new DomainException("Укажите версию релиза.");
-
-        version = version.Trim();
-        if (!VersionPattern.IsMatch(version))
+        var trimmed = TextRules.Required(version, 50, "Укажите версию релиза.", "Версия релиза");
+        if (!VersionPattern.IsMatch(trimmed))
             throw new DomainException("Версия должна быть в формате 1.0 или 1.0.1.");
 
-        return version;
+        return trimmed;
     }
 
     private void EnsureActiveTeamlead(Teamlead by)

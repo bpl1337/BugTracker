@@ -1,3 +1,3 @@
 namespace BugTracker.Dtos.Members;
 
-public record ChangeMemberRoleRequest(string Role);
+public record ChangeMemberRoleRequest(string? Role);

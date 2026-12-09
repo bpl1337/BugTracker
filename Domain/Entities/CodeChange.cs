@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using BugTracker.Domain.Enums;
 using BugTracker.Domain.Exceptions;
+using BugTracker.Domain.Validation;
 
 namespace BugTracker.Domain.Entities;
 
@@ -10,15 +11,12 @@ public class CodeChange
     public string Url { get; private set; } = string.Empty;
     public CodeChangeKind Kind { get; private set; }
 
-    public CodeChange(CodeChangeKind kind, string url)
+    public CodeChange(CodeChangeKind kind, string? url)
     {
         if (!Enum.IsDefined(kind))
             throw new ArgumentOutOfRangeException(nameof(kind));
 
-        if (string.IsNullOrWhiteSpace(url))
-            throw new DomainException("Укажите ссылку на изменение кода.");
-
-        var trimmedUrl = url.Trim();
+        var trimmedUrl = TextRules.Required(url, 1000, "Укажите ссылку на изменение кода.", "Ссылка на изменение кода");
         if (!Uri.TryCreate(trimmedUrl, UriKind.Absolute, out var uri) ||
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
@@ -31,7 +29,7 @@ public class CodeChange
 
     private CodeChange() { }
 
-    public static CodeChange FromInput(string input, string? repositoryUrl)
+    public static CodeChange FromInput(string? input, string? repositoryUrl)
     {
         if (string.IsNullOrWhiteSpace(input))
             throw new DomainException("Укажите ссылку на изменение кода.");

@@ -3,6 +3,7 @@ using BugTracker.Data;
 using BugTracker.ErrorHandling;
 using BugTracker.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 
@@ -42,7 +43,14 @@ builder.Services.AddAuthorization();
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
-        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(null, false)));
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(null, false)))
+    .ConfigureApiBehaviorOptions(options =>
+        options.InvalidModelStateResponseFactory = context => new BadRequestObjectResult(new ProblemDetails
+        {
+            Status = StatusCodes.Status400BadRequest,
+            Title = "Некорректный запрос.",
+            Detail = "Некорректные данные запроса. Проверьте заполненные поля."
+        }));
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -63,7 +71,7 @@ app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = frontend });
 app.UseStaticFiles(new StaticFileOptions { FileProvider = frontend });
 
 app.UseSwagger();
-app.UseSwaggerUI();
+app.UseSwaggerUI(); 
 
 app.UseAuthentication();
 app.UseAuthorization();

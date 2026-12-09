@@ -1,5 +1,6 @@
 using BugTracker.Domain.Enums;
 using BugTracker.Domain.Exceptions;
+using BugTracker.Domain.Validation;
 
 namespace BugTracker.Domain.Entities;
 
@@ -105,8 +106,8 @@ public class Bug
     public int GetReturnCount()
         => Verifications.Count(v => v.Result == VerificationResult.NotFixed);
 
-    public Attachment AddAttachment(Tester by, AttachmentKind kind, string fileName,
-        long sizeBytes, string storagePath)
+    public Attachment AddAttachment(Tester by, AttachmentKind kind, string? fileName,
+        long sizeBytes, string? storagePath)
     {
         if (!IsActiveProjectMember(by) || !IsSameMember(Author, by))
             throw new ForbiddenException("Прикреплять файлы может только автор бага.");
@@ -114,17 +115,13 @@ public class Bug
         if (Status != BugStatus.New)
             throw new DomainException("Вложения добавляются только при создании бага, после разбора их менять нельзя.");
 
-        if (string.IsNullOrWhiteSpace(fileName))
-            throw new DomainException("Укажите имя файла.");
+        var trimmedFileName = TextRules.Required(fileName, 255, "Укажите имя файла.", "Имя файла");
+        var trimmedStoragePath = TextRules.Required(storagePath, 1000, "Укажите путь к файлу.", "Путь к файлу");
 
-        if (string.IsNullOrWhiteSpace(storagePath))
-            throw new DomainException("Укажите путь к файлу.");
-
-        var trimmedFileName = fileName.Trim();
         if (!Attachment.IsAcceptable(kind, trimmedFileName, sizeBytes))
             throw new DomainException("Недопустимый тип или размер вложения.");
 
-        var attachment = new Attachment(Id, kind, trimmedFileName, sizeBytes, storagePath.Trim());
+        var attachment = new Attachment(Id, kind, trimmedFileName, sizeBytes, trimmedStoragePath);
         Attachments.Add(attachment);
         return attachment;
     }
@@ -151,14 +148,14 @@ public class Bug
         if (release.IsReleased)
             throw new DomainException("Нельзя запланировать баг в уже выпущенный релиз.");
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = AppClock.Today;
         if (!IsDeadlineValid(deadline, today))
             throw new DomainException("Дедлайн не может быть в прошлом.");
 
         if (assignee is not null && !IsActiveProjectMember(assignee))
             throw new DomainException("Ответственным можно назначить только действующего разработчика этого проекта.");
 
-        var normalizedNote = string.IsNullOrWhiteSpace(priorityNote) ? null : priorityNote.Trim();
+        var normalizedNote = TextRules.Optional(priorityNote, 500, "Пояснение к приоритету");
         if (basis == Enums.PriorityBasis.Other && normalizedNote is null)
             throw new DomainException("При основании «Другое» заполните пояснение.");
         var oldStatus = Status;
@@ -246,7 +243,7 @@ public class Bug
                 throw new DomainException("Исходный баг принадлежит другому проекту.");
         }
 
-        var normalizedComment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
+        var normalizedComment = TextRules.Optional(comment, 1000, "Комментарий");
         if (reason == Enums.RejectionReason.Other && normalizedComment is null)
             throw new DomainException("Укажите комментарий при отклонении с причиной «Другое».");
 
@@ -335,6 +332,9 @@ public class Bug
             .DistinctBy(c => c.Url)
             .ToList();
 
+        if (string.Join(", ", newChanges.Select(c => c.Url)).Length > 1000)
+            throw new DomainException("Ссылок на изменения слишком много: вместе они не длиннее 1000 символов.");
+
         var oldStatus = Status;
         var oldFixedIn = FixedIn?.Version;
 
@@ -408,10 +408,8 @@ public class Bug
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(returnReason))
-            throw new DomainException("Укажите причину возврата на доработку.");
-
-        var trimmedReason = returnReason.Trim();
+        var trimmedReason = TextRules.Required(returnReason, 1000,
+            "Укажите причину возврата на доработку.", "Причина возврата");
 
         Verifications.Add(new FixVerification(Id, by, VerificationResult.NotFixed, trimmedReason));
 
@@ -423,15 +421,12 @@ public class Bug
             Notify(NotificationKind.ReturnedForRework, new List<ProjectMembership> { Assignee });
     }
 
-    public Comment AddComment(ProjectMembership by, string text)
+    public Comment AddComment(ProjectMembership by, string? text)
     {
         if (!IsActiveProjectMember(by))
             throw new ForbiddenException("Комментировать баг могут только действующие участники этого проекта.");
 
-        if (string.IsNullOrWhiteSpace(text))
-            throw new DomainException("Введите текст комментария.");
-
-        var comment = new Comment(Id, by, text.Trim());
+        var comment = new Comment(Id, by, Comment.NormalizeText(text));
         Comments.Add(comment);
         return comment;
     }

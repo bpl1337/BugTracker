@@ -1,4 +1,5 @@
 using BugTracker.Domain.Exceptions;
+using BugTracker.Domain.Validation;
 
 namespace BugTracker.Domain.Entities;
 
@@ -22,15 +23,17 @@ public class Comment
 
     private Comment() { }
 
-    public void Edit(ProjectMembership by, string text)
+    internal static string NormalizeText(string? text)
+    {
+        return TextRules.Required(text, 4000, "Введите текст комментария.", "Комментарий");
+    }
+
+    public void Edit(ProjectMembership by, string? text)
     {
         if (!by.IsActive || by.Id != AuthorId)
             throw new ForbiddenException("Изменять комментарий может только его автор.");
 
-        if (string.IsNullOrWhiteSpace(text))
-            throw new DomainException("Введите текст комментария.");
-
-        Text = text.Trim();
+        Text = NormalizeText(text);
         EditedAt = DateTime.UtcNow;
     }
 }

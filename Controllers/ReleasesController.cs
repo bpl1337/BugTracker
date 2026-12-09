@@ -31,4 +31,11 @@ public class ReleasesController : ControllerBase
         var release = await _service.AddReleaseAsync(User.GetUserId(), key, request.Version, request.DueDate);
         return Ok(ReleaseResponse.From(release));
     }
+
+    [HttpPost("{version}/release")]
+    public async Task<IActionResult> MarkReleased(string key, string version)
+    {
+        await _service.MarkReleasedAsync(User.GetUserId(), key, version);
+        return NoContent();
+    }
 }

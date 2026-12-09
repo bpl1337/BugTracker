@@ -1,3 +1,3 @@
 namespace BugTracker.Dtos.Members;
 
-public record AddMemberRequest(string Email, string Role);
+public record AddMemberRequest(string? Email, string? Role);

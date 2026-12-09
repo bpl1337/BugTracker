@@ -2,10 +2,13 @@ using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.RegularExpressions;
 using BugTracker.Domain.Enums;
 using BugTracker.Domain.Exceptions;
+using BugTracker.Domain.Validation;
 
 namespace BugTracker.Domain.Entities;
 public class Project
 {
+    private static readonly Regex KeyPattern = new(@"^[A-Za-z][A-Za-z0-9]{0,9}$");
+
     public Guid Id { get; private set; }
     public string Name { get; private set; } = string.Empty;
     public string Key { get; private init; } = string.Empty;        
@@ -19,17 +22,14 @@ public class Project
     [NotMapped]
     public Teamlead? Teamlead => Memberships.OfType<Teamlead>().FirstOrDefault();
 
-    public Project(User creator, string name, string key, string? repositoryUrl = null, string? description = null)
+    public Project(User creator, string? name, string? key, string? repositoryUrl = null, string? description = null)
     {
         ArgumentNullException.ThrowIfNull(creator);
 
-        if (string.IsNullOrWhiteSpace(name))
-            throw new DomainException("Укажите название проекта.");
-
-        Name = name.Trim();
-        Key = NormalizeKey(key);
-        RepositoryUrl = string.IsNullOrWhiteSpace(repositoryUrl) ? null : repositoryUrl.Trim();
-        Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        Name = TextRules.Required(name, 200, "Укажите название проекта.", "Название проекта");
+        Key = ValidateKey(key);
+        RepositoryUrl = NormalizeRepositoryUrl(repositoryUrl);
+        Description = TextRules.Optional(description, 2000, "Описание проекта");
 
         var teamlead = new Teamlead();
         teamlead.Join(creator, this);
@@ -38,15 +38,40 @@ public class Project
 
     private Project() { }
 
-    public static string NormalizeKey(string key)
+    public static string NormalizeKey(string? key)
     {
         if (string.IsNullOrWhiteSpace(key))
             throw new DomainException("Укажите ключ проекта.");
 
         return key.Trim().ToUpperInvariant();
     }
+
+    private static string ValidateKey(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+            throw new DomainException("Укажите ключ проекта.");
+
+        var trimmed = key.Trim();
+        if (!KeyPattern.IsMatch(trimmed))
+            throw new DomainException("Ключ проекта: от 1 до 10 латинских букв и цифр, начинается с буквы.");
+
+        return trimmed.ToUpperInvariant();
+    }
+
+    private static string? NormalizeRepositoryUrl(string? repositoryUrl)
+    {
+        var trimmed = TextRules.Optional(repositoryUrl, 500, "Адрес репозитория");
+        if (trimmed is null)
+            return null;
+
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            throw new DomainException("Адрес репозитория должен начинаться с http:// или https://.");
+
+        return trimmed;
+    }
     
-    public Release AddRelease(Teamlead by, string version, DateOnly? dueDate)
+    public Release AddRelease(Teamlead by, string? version, DateOnly? dueDate)
     {
         EnsureActiveTeamlead(by);
 
@@ -54,7 +79,7 @@ public class Project
         if (Releases.Any(r => r.Version == version))
             throw new DomainException($"Релиз {version} уже есть в проекте.");
         
-        if (dueDate is not null && dueDate < DateOnly.FromDateTime(DateTime.UtcNow))
+        if (dueDate is not null && dueDate < AppClock.Today)
             throw new DomainException("Дата релиза не может быть в прошлом.");
 
         var release = new Release(this, version, dueDate);
@@ -90,24 +115,24 @@ public class Project
         return Memberships.FirstOrDefault(m => m.IsActive && BelongsTo(m, user));
     }
 
-    public Bug CreateBug(Tester author, string title, string description,
-        string stepsToReproduce, string expectedResult, string actualResult,
+    public Bug CreateBug(Tester author, string? title, string? description,
+        string? stepsToReproduce, string? expectedResult, string? actualResult,
         Severity severity, BugPriority priority, Release? foundIn)
     {
         if (!author.IsActive || author.ProjectId != Id)
             throw new ForbiddenException("Баги могут заводить только тестировщики этого проекта.");
         
-        Require(title, "Заголовок");
-        Require(description, "Описание");
-        Require(stepsToReproduce, "Шаги воспроизведения");
-        Require(expectedResult, "Ожидаемый результат");
-        Require(actualResult, "Фактический результат");
+        var titleText = TextRules.Limit(Require(title, "Заголовок"), 300, "Заголовок");
+        var descriptionText = Require(description, "Описание");
+        var stepsText = Require(stepsToReproduce, "Шаги воспроизведения");
+        var expectedText = Require(expectedResult, "Ожидаемый результат");
+        var actualText = Require(actualResult, "Фактический результат");
 
         if (foundIn is not null && foundIn.ProjectId != Id)
             throw new DomainException("Релиз принадлежит другому проекту.");
 
-        var bug = new Bug(this, author, NextBugNumber, title.Trim(), description.Trim(),
-            stepsToReproduce.Trim(), expectedResult.Trim(), actualResult.Trim(),
+        var bug = new Bug(this, author, NextBugNumber, titleText, descriptionText,
+            stepsText, expectedText, actualText,
             severity, priority, foundIn);
         NextBugNumber++;
         Bugs.Add(bug);
@@ -132,7 +157,7 @@ public class Project
         if (!viewer.IsActive || viewer.ProjectId != Id)
             throw new ForbiddenException("Нет доступа к проекту.");
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = AppClock.Today;
 
         IEnumerable<Bug> bugs = filter switch
         {
@@ -191,10 +216,12 @@ public class Project
                || ReferenceEquals(membership.User, user);
     }
 
-    private static void Require(string value, string fieldName)
+    private static string Require(string? value, string fieldName)
     {
         if (string.IsNullOrWhiteSpace(value))
             throw new DomainException($"Заполните обязательное поле «{fieldName}».");
+
+        return value.Trim();
     }
     
     private static HashSet<string> Stems(string text)

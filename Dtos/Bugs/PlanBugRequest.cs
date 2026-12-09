@@ -6,6 +6,6 @@ public record PlanBugRequest(
     BugPriority Priority,
     PriorityBasis Basis,
     string? Note,
-    string Release,
+    string? Release,
     DateOnly Deadline,
     Guid? AssigneeUserId);

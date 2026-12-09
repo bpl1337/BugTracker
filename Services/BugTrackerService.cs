@@ -1,4 +1,5 @@
 using BugTracker.Data;
+using BugTracker.Domain;
 using BugTracker.Domain.Entities;
 using BugTracker.Domain.Enums;
 using BugTracker.Domain.Exceptions;
@@ -27,27 +28,26 @@ public class BugTrackerService
         _storage = storage;
     }
 
-    public async Task<User> RegisterUserAsync(string name, string surname, string email, string password)
+    public async Task<User> RegisterUserAsync(string? name, string? surname, string? email, string? password)
     {
-        var normalizedEmail = User.NormalizeEmail(email);
+        var user = new User(email, name, surname, password);
+        var normalizedEmail = user.Email;
 
         if (await _db.Users.AnyAsync(u => u.Email == normalizedEmail))
             throw new DomainException(EmailTakenMessage);
 
-        var user = new User(email, name, surname, password);
         _db.Users.Add(user);
 
         await SaveUniqueAsync(EmailTakenMessage);
         return user;
     }
 
-    // Если будет не лень - сделать фиктивную проверку хеша.
-    public async Task<User> AuthenticateAsync(string email, string password)
+    public async Task<User> AuthenticateAsync(string? email, string? password)
     {
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
             throw new DomainException(InvalidCredentialsMessage);
 
-        var normalizedEmail = User.NormalizeEmail(email);
+        var normalizedEmail = email.Trim().ToLowerInvariant();
 
         var user = await _db.Users
             .AsNoTracking()
@@ -64,7 +64,7 @@ public class BugTrackerService
         return _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
     }
 
-    public Task<bool> IsKeyTakenAsync(string key)
+    public Task<bool> IsKeyTakenAsync(string? key)
     {
         var normalizedKey = Project.NormalizeKey(key);
         return _db.Projects.AnyAsync(p => p.Key == normalizedKey);
@@ -97,7 +97,7 @@ public class BugTrackerService
     }
 
     public async Task<Project> CreateProjectAsync(
-        Guid creatorId, string name, string key, string? repositoryUrl, string? description)
+        Guid creatorId, string? name, string? key, string? repositoryUrl, string? description)
     {
         var creator = await _db.Users.FirstOrDefaultAsync(u => u.Id == creatorId)
             ?? throw new NotFoundException("Пользователь не найден.");
@@ -133,7 +133,7 @@ public class BugTrackerService
             .ToList();
     }
 
-    public async Task<ProjectMembership> AddMemberAsync(Guid userId, string key, string email, string role)
+    public async Task<ProjectMembership> AddMemberAsync(Guid userId, string key, string? email, string? role)
     {
         var (project, teamlead) = await LoadForTeamleadAsync(userId, key);
         var normalizedEmail = User.NormalizeEmail(email);
@@ -152,7 +152,7 @@ public class BugTrackerService
         return membership;
     }
 
-    public async Task ChangeMemberRoleAsync(Guid userId, string key, Guid memberUserId, string role)
+    public async Task ChangeMemberRoleAsync(Guid userId, string key, Guid memberUserId, string? role)
     {
         var (project, teamlead) = await LoadForTeamleadAsync(userId, key);
 
@@ -201,11 +201,11 @@ public class BugTrackerService
 
         return project.Releases
             .OrderBy(r => r.DueDate ?? DateOnly.MaxValue)
-            .ThenBy(r => r.Version)
+            .ThenBy(r => System.Version.Parse(r.Version))
             .ToList();
     }
 
-    public async Task<Release> AddReleaseAsync(Guid userId, string key, string version, DateOnly? dueDate)
+    public async Task<Release> AddReleaseAsync(Guid userId, string key, string? version, DateOnly? dueDate)
     {
         var (project, teamlead) = await LoadForTeamleadAsync(userId, key, withReleases: true);
 
@@ -215,7 +215,19 @@ public class BugTrackerService
         return release;
     }
 
-    public DateOnly GetToday() => DateOnly.FromDateTime(DateTime.UtcNow);
+    public async Task MarkReleasedAsync(Guid userId, string key, string version)
+    {
+        var (project, teamlead) = await LoadForTeamleadAsync(userId, key, withReleases: true);
+
+        var trimmed = version.Trim();
+        var release = project.Releases.FirstOrDefault(r => r.Version == trimmed)
+            ?? throw new NotFoundException("Релиз не найден.");
+
+        release.MarkReleased(teamlead);
+        await _db.SaveChangesAsync();
+    }
+
+    public DateOnly GetToday() => AppClock.Today;
 
     public async Task<List<Bug>> GetBugsAsync(Guid userId, string key, BugFilter filter, string? query)
     {
@@ -256,12 +268,12 @@ public class BugTrackerService
         return (bug, viewer);
     }
 
-    public async Task<Bug> CreateBugAsync(Guid userId, string key, string title, string description,
-        List<string> steps, string expectedResult, string actualResult,
+    public async Task<Bug> CreateBugAsync(Guid userId, string key, string? title, string? description,
+        List<string>? steps, string? expectedResult, string? actualResult,
         Severity severity, BugPriority priority, string? foundInVersion)
     {
         var normalizedKey = Project.NormalizeKey(key);
-        var stepsText = string.Join("\n", steps.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()));
+        var stepsText = string.Join("\n", (steps ?? new List<string>()).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()));
 
         for (var attempt = 1; ; attempt++)
         {
@@ -299,7 +311,7 @@ public class BugTrackerService
         }
     }
 
-    public async Task<Comment> AddCommentAsync(Guid userId, string key, string code, string text)
+    public async Task<Comment> AddCommentAsync(Guid userId, string key, string code, string? text)
     {
         var (_, bug, author) = await LoadBugForChangeAsync(userId, key, code);
 
@@ -349,7 +361,7 @@ public class BugTrackerService
     }
 
     public async Task PlanBugAsync(Guid userId, string key, string code, BugPriority priority,
-        PriorityBasis basis, string? note, string release, DateOnly deadline, Guid? assigneeUserId)
+        PriorityBasis basis, string? note, string? release, DateOnly deadline, Guid? assigneeUserId)
     {
         var (project, bug, membership) = await LoadBugForChangeAsync(userId, key, code);
 
@@ -405,14 +417,14 @@ public class BugTrackerService
     }
 
     public async Task SubmitFixAsync(Guid userId, string key, string code,
-        string release, List<string> links, string? comment)
+        string? release, List<string>? links, string? comment)
     {
         var (project, bug, membership) = await LoadBugForChangeAsync(userId, key, code);
 
         if (membership is not Developer developer)
             throw new ForbiddenException("Передать исправление может только разработчик проекта.");
 
-        var changes = links
+        var changes = (links ?? new List<string>())
             .Where(l => !string.IsNullOrWhiteSpace(l))
             .Select(l => CodeChange.FromInput(l, project.RepositoryUrl))
             .ToList();
@@ -443,32 +455,36 @@ public class BugTrackerService
         await _db.SaveChangesAsync();
     }
 
-    public Task<List<Notification>> GetNotificationsAsync(Guid userId, bool unreadOnly)
+    public async Task<List<Notification>> GetNotificationsAsync(Guid userId, bool unreadOnly)
     {
-        IQueryable<Notification> query = _db.Notifications
-            .AsNoTracking()
-            .Include(n => n.Bug)
-            .ThenInclude(b => b.Project)
-            .Where(n => n.UserId == userId);
+        var visible = VisibleNotifications(userId);
 
-        if (unreadOnly)
-            query = query.Where(n => !n.IsRead);
-
-        return query
+        var unread = await visible
+            .Where(n => !n.IsRead)
             .OrderByDescending(n => n.CreatedAt)
-            .Take(NotificationsLimit)
             .ToListAsync();
+
+        if (unreadOnly || unread.Count >= NotificationsLimit)
+            return unread;
+
+        var read = await visible
+            .Where(n => n.IsRead)
+            .OrderByDescending(n => n.CreatedAt)
+            .Take(NotificationsLimit - unread.Count)
+            .ToListAsync();
+
+        return unread.Concat(read).OrderByDescending(n => n.CreatedAt).ToList();
     }
 
     public Task<int> CountUnreadNotificationsAsync(Guid userId)
     {
-        return _db.Notifications.CountAsync(n => n.UserId == userId && !n.IsRead);
+        return VisibleNotifications(userId).CountAsync(n => !n.IsRead);
     }
 
     public async Task MarkNotificationReadAsync(Guid userId, Guid notificationId)
     {
-        var notification = await _db.Notifications
-            .FirstOrDefaultAsync(n => n.Id == notificationId && n.UserId == userId)
+        var notification = await VisibleNotifications(userId, tracking: true)
+            .FirstOrDefaultAsync(n => n.Id == notificationId)
             ?? throw new NotFoundException("Уведомление не найдено.");
 
         notification.MarkRead();
@@ -485,6 +501,19 @@ public class BugTrackerService
             notification.MarkRead();
 
         await _db.SaveChangesAsync();
+    }
+
+    private IQueryable<Notification> VisibleNotifications(Guid userId, bool tracking = false)
+    {
+        IQueryable<Notification> query = _db.Notifications;
+        if (!tracking)
+            query = query.AsNoTracking();
+
+        return query
+            .Include(n => n.Bug)
+            .ThenInclude(b => b.Project)
+            .Where(n => n.UserId == userId
+                && n.Bug.Project.Memberships.Any(m => m.UserId == userId && m.IsActive));
     }
 
     private async Task<(Project Project, Bug Bug, ProjectMembership Membership)> LoadBugForChangeAsync(

@@ -330,18 +330,7 @@ docker compose exec -T postgres psql -U bugtracker -d bugtracker < deploy/seed-d
 
 Полное описание запросов и ответов — в **[Swagger](https://bug-tracker.duckdns.org/swagger)**.
 
----
-
-## 👥 Команда
-
-| | Кто | Что делал |
-|---|---|---|
-| ⚙️ | **Имя Фамилия** | Бэкенд, база данных, Docker, деплой и сервер, диаграммы |
-| 🎨 | **[bpl1337](https://github.com/bpl1337)** | Фронтенд |
-
 <div align="center">
-
----
 
 Сделано с ☕ и 🐞 в 2026 году · «Основы прямого проектирования»
 

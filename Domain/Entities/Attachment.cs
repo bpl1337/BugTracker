@@ -14,6 +14,7 @@ public class Attachment
 
     public Guid BugId { get; private set; }
 
+    // Создаёт вложение к багу (лог или скриншот); вызывается из Bug при добавлении файла.
     internal Attachment(Guid bugId, AttachmentKind kind, string fileName, long sizeBytes, string storagePath)
     {
         BugId = bugId;
@@ -23,8 +24,10 @@ public class Attachment
         StoragePath = storagePath;
     }
 
+    // Пустой конструктор для EF Core: нужен, чтобы EF мог создать объект при чтении из базы.
     private Attachment() { }
 
+    // Проверяет вложение: размер до 10 МБ, для логов только .log/.txt, для скриншотов только .png/.jpg/.jpeg; нужен до сохранения файла.
     public static bool IsAcceptable(AttachmentKind kind, string fileName, long sizeBytes)
     {
         if (sizeBytes <= 0 || sizeBytes > MaxSizeBytes)

@@ -6,6 +6,7 @@ namespace BugTracker.Data.Configurations;
 
 public class CodeChangeConfiguration : IEntityTypeConfiguration<CodeChange>
 {
+    // Настраивает таблицу изменений кода: ключ, обязательная ссылка (до 1000 символов) и тип изменения, хранимый строкой; нужно для привязки исправлений к багам.
     public void Configure(EntityTypeBuilder<CodeChange> builder)
     {
         builder.HasKey(c => c.Id);

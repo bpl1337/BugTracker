@@ -13,11 +13,13 @@ public class ProjectsController : ControllerBase
 {
     private readonly BugTrackerService _service;
 
+    // Получает сервис через DI, чтобы методы контроллера могли работать с данными.
     public ProjectsController(BugTrackerService service)
     {
         _service = service;
     }
 
+    // GET /api/projects: отдаёт проекты, в которых состоит текущий пользователь; нужен для списка проектов.
     [HttpGet]
     public async Task<ActionResult<List<ProjectResponse>>> GetMine()
     {
@@ -25,6 +27,7 @@ public class ProjectsController : ControllerBase
         return Ok(projects.Select(ProjectResponse.From).ToList());
     }
 
+    // GET /api/projects/{key}: отдаёт один проект по ключу, если пользователь в нём участвует; нужен для шапки страниц проекта.
     [HttpGet("{key}")]
     public async Task<ActionResult<ProjectResponse>> Get(string key)
     {
@@ -32,6 +35,7 @@ public class ProjectsController : ControllerBase
         return Ok(ProjectResponse.From(project));
     }
 
+    // POST /api/projects: создаёт проект; нужен для формы создания проекта.
     [HttpPost]
     public async Task<ActionResult<ProjectResponse>> Create(CreateProjectRequest request)
     {

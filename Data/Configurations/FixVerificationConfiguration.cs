@@ -6,6 +6,7 @@ namespace BugTracker.Data.Configurations;
 
 public class FixVerificationConfiguration : IEntityTypeConfiguration<FixVerification>
 {
+    // Настраивает проверки исправлений: ключ, дата проверки, результат строкой, причина возврата до 1000 символов, тестировщик без каскадного удаления.
     public void Configure(EntityTypeBuilder<FixVerification> builder)
     {
         builder.HasKey(v => v.Id);

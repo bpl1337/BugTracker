@@ -14,6 +14,7 @@ public class HistoryEntry
     public Guid ActorId { get; private set; }
     public ProjectMembership Actor { get; private set; } = null!;
 
+    // Создаёт запись истории изменения поля бага (кто, что и с какого значения на какое поменял); вызывается из Bug при изменениях.
     internal HistoryEntry(Guid bugId, ProjectMembership actor, string field, string? oldValue, string? newValue)
     {
         BugId = bugId;
@@ -24,5 +25,6 @@ public class HistoryEntry
         NewValue = newValue;
     }
 
+    // Пустой конструктор для EF Core: нужен, чтобы EF мог создать объект при чтении из базы.
     private HistoryEntry() { }
 }

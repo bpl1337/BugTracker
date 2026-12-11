@@ -12,6 +12,7 @@ public class FixVerification
     public Guid TesterId { get; private set; }
     public Tester Tester { get; private set; } = null!;
 
+    // Создаёт запись о проверке исправления тестировщиком (принято или возвращено с причиной); вызывается из Bug при проверке.
     internal FixVerification(Guid bugId, Tester tester, VerificationResult result, string? returnReason)
     {
         BugId = bugId;
@@ -21,5 +22,6 @@ public class FixVerification
         ReturnReason = returnReason;
     }
 
+    // Пустой конструктор для EF Core: нужен, чтобы EF мог создать объект при чтении из базы.
     private FixVerification() { }
 }

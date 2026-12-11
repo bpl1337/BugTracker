@@ -3,6 +3,7 @@ using BugTracker.Domain.Enums;
 namespace BugTracker.Domain.Entities;
 public class Teamlead : ProjectMembership
 {
+    // Возвращает действия тимлида над багом: планирование и отклонение новых, назначение ответственного на незанятые запланированные, комментарии.
     public override List<BugAction> GetAllowedActions(Bug bug)
     {
         var actions = new List<BugAction>();

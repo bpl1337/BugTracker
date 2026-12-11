@@ -11,6 +11,7 @@ public class CodeChange
     public string Url { get; private set; } = string.Empty;
     public CodeChangeKind Kind { get; private set; }
 
+    // Создаёт ссылку на коммит или merge request; проверяет, что это корректный HTTP/HTTPS-адрес, нужен при передаче бага на проверку.
     public CodeChange(CodeChangeKind kind, string? url)
     {
         if (!Enum.IsDefined(kind))
@@ -27,8 +28,10 @@ public class CodeChange
         Url = trimmedUrl;
     }
 
+    // Пустой конструктор для EF Core: нужен, чтобы EF мог создать объект при чтении из базы.
     private CodeChange() { }
 
+    // Строит изменение кода из ввода разработчика: «!123» разворачивает в ссылку на MR/PR репозитория проекта, иначе тип определяется по ссылке.
     public static CodeChange FromInput(string? input, string? repositoryUrl)
     {
         if (string.IsNullOrWhiteSpace(input))

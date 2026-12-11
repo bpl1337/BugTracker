@@ -6,6 +6,7 @@ namespace BugTracker.Data.Configurations;
 
 public class ProjectConfiguration : IEntityTypeConfiguration<Project>
 {
+    // Настраивает таблицу проектов: уникальный индекс по Key, токен конкурентности NextBugNumber для нумерации багов, каскадное удаление релизов и багов.
     public void Configure(EntityTypeBuilder<Project> builder)
     {
         builder.HasKey(p => p.Id);

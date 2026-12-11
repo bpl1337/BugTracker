@@ -22,6 +22,7 @@ public class Project
     [NotMapped]
     public Teamlead? Teamlead => Memberships.OfType<Teamlead>().FirstOrDefault();
 
+    // Создаёт проект: проверяет название, ключ, адрес репозитория и описание, а создателя делает тимлидом.
     public Project(User creator, string? name, string? key, string? repositoryUrl = null, string? description = null)
     {
         ArgumentNullException.ThrowIfNull(creator);
@@ -36,8 +37,10 @@ public class Project
         Memberships.Add(teamlead);
     }
 
+    // Пустой конструктор для EF Core: нужен, чтобы EF мог создать объект при чтении из базы.
     private Project() { }
 
+    // Приводит ключ проекта к верхнему регистру без проверки формата; нужен для поиска проекта по ключу.
     public static string NormalizeKey(string? key)
     {
         if (string.IsNullOrWhiteSpace(key))
@@ -46,6 +49,7 @@ public class Project
         return key.Trim().ToUpperInvariant();
     }
 
+    // Проверяет формат ключа (1–10 латинских букв и цифр, начинается с буквы) и приводит его к верхнему регистру.
     private static string ValidateKey(string? key)
     {
         if (string.IsNullOrWhiteSpace(key))
@@ -58,6 +62,7 @@ public class Project
         return trimmed.ToUpperInvariant();
     }
 
+    // Проверяет необязательный адрес репозитория: допускаются только http/https; пустое значение превращается в null.
     private static string? NormalizeRepositoryUrl(string? repositoryUrl)
     {
         var trimmed = TextRules.Optional(repositoryUrl, 500, "Адрес репозитория");
@@ -71,6 +76,7 @@ public class Project
         return trimmed;
     }
     
+    // Добавляет релиз в проект; только тимлид, версия уникальна, дата не в прошлом.
     public Release AddRelease(Teamlead by, string? version, DateOnly? dueDate)
     {
         EnsureActiveTeamlead(by);
@@ -87,9 +93,12 @@ public class Project
         return release;
     }
     
+    // Добавляет разработчика в проект; операция доступна только тимлиду.
     public Developer AddDeveloper(Teamlead by, User user) => AddMember<Developer>(by, user);
+    // Добавляет тестировщика в проект; операция доступна только тимлиду.
     public Tester AddTester(Teamlead by, User user) => AddMember<Tester>(by, user);
     
+    // Меняет роль участника: деактивирует старую запись и создаёт новую; доступно только тимлиду, роль самого тимлида менять нельзя.
     public T ChangeRole<T>(Teamlead by, User user) where T : ProjectMembership, new()
     {
         EnsureActiveTeamlead(by);
@@ -110,11 +119,13 @@ public class Project
         return AddMember<T>(by, user);
     }
 
+    // Находит активное членство пользователя в проекте или возвращает null; нужен для проверки прав и определения роли.
     public ProjectMembership? FindMembership(User user)
     {
         return Memberships.FirstOrDefault(m => m.IsActive && BelongsTo(m, user));
     }
 
+    // Создаёт баг в проекте от имени тестировщика: проверяет поля и релиз, присваивает следующий номер бага.
     public Bug CreateBug(Tester author, string? title, string? description,
         string? stepsToReproduce, string? expectedResult, string? actualResult,
         Severity severity, BugPriority priority, Release? foundIn)
@@ -140,6 +151,7 @@ public class Project
         return bug;
     }
     
+    // Ищет в проекте похожие баги по основам слов заголовка; нужен, чтобы тестировщик увидел возможные дубликаты, новые сверху.
     public List<Bug> FindSimilar(string title)
     {
         var wanted = Stems(title);
@@ -152,6 +164,7 @@ public class Project
             .ToList();
     }
     
+    // Возвращает список багов проекта для участника с фильтром и поиском по заголовку или ключу, отсортированный по приоритету и сроку.
     public List<Bug> GetBugs(ProjectMembership viewer, BugFilter filter, string? query)
     {
         if (!viewer.IsActive || viewer.ProjectId != Id)
@@ -184,12 +197,14 @@ public class Project
             .ToList();
     }
     
+    // Проверяет, что действие выполняет действующий тимлид этого проекта, иначе бросает ForbiddenException (403).
     private void EnsureActiveTeamlead(Teamlead by)
     {
         if (!by.IsActive || by.ProjectId != Id)
             throw new ForbiddenException("Это действие доступно только действующему тимлиду проекта.");
     }
     
+    // Добавляет участника роли T: возвращает в проект бывшего участника или создаёт нового; только тимлид, дубликаты запрещены.
     private T AddMember<T>(Teamlead by, User user) where T : ProjectMembership, new()
     {
         EnsureActiveTeamlead(by);
@@ -210,12 +225,14 @@ public class Project
         return member;
     }
     
+    // Проверяет, относится ли членство к пользователю: по идентификатору или по ссылке на объект (для ещё не сохранённых).
     private static bool BelongsTo(ProjectMembership membership, User user)
     {
         return (user.Id != Guid.Empty && membership.UserId == user.Id)
                || ReferenceEquals(membership.User, user);
     }
 
+    // Проверяет, что обязательное поле бага заполнено, и возвращает текст без лишних пробелов.
     private static string Require(string? value, string fieldName)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -224,6 +241,7 @@ public class Project
         return value.Trim();
     }
     
+    // Выделяет из текста множество основ слов (первые 5 букв слов от 4 символов) для поиска похожих багов.
     private static HashSet<string> Stems(string text)
     {
         return Regex.Matches(text.ToLowerInvariant(), @"[\p{L}\p{N}]+")

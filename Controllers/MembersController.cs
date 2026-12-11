@@ -13,11 +13,13 @@ public class MembersController : ControllerBase
 {
     private readonly BugTrackerService _service;
 
+    // Получает сервис через DI, чтобы методы контроллера могли работать с данными.
     public MembersController(BugTrackerService service)
     {
         _service = service;
     }
 
+    // GET /api/projects/{key}/members: отдаёт список участников проекта; нужен для страницы участников и выбора исполнителя.
     [HttpGet]
     public async Task<ActionResult<List<MemberResponse>>> GetAll(string key)
     {
@@ -25,6 +27,7 @@ public class MembersController : ControllerBase
         return Ok(members.Select(MemberResponse.From).ToList());
     }
 
+    // POST /api/projects/{key}/members: добавляет участника по email с ролью; нужен для формы приглашения в проект.
     [HttpPost]
     public async Task<ActionResult<MemberResponse>> Add(string key, AddMemberRequest request)
     {
@@ -32,6 +35,7 @@ public class MembersController : ControllerBase
         return Ok(MemberResponse.From(membership));
     }
 
+    // PUT /api/projects/{key}/members/{userId}/role: меняет роль участника проекта; нужен для управления ролями.
     [HttpPut("{userId:guid}/role")]
     public async Task<IActionResult> ChangeRole(string key, Guid userId, ChangeMemberRoleRequest request)
     {
@@ -39,6 +43,7 @@ public class MembersController : ControllerBase
         return NoContent();
     }
 
+    // DELETE /api/projects/{key}/members/{userId}: удаляет участника из проекта; нужен для кнопки удаления участника.
     [HttpDelete("{userId:guid}")]
     public async Task<IActionResult> Remove(string key, Guid userId)
     {

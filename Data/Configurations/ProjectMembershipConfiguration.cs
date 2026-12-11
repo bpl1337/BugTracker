@@ -6,6 +6,7 @@ namespace BugTracker.Data.Configurations;
 
 public class ProjectMembershipConfiguration : IEntityTypeConfiguration<ProjectMembership>
 {
+    // Настраивает участие в проекте: TPH с дискриминатором Role и уникальный индекс (ProjectId, UserId) только для активных, чтобы не было дублей.
     public void Configure(EntityTypeBuilder<ProjectMembership> builder)
     {
         builder.HasKey(m => m.Id);

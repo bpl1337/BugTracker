@@ -54,6 +54,7 @@ public class Bug
     public List<CodeChange> CodeChanges { get; private set; } = new();
     public List<FixVerification> Verifications { get; private set; } = new();
 
+    // Внутренний конструктор: создаёт новый баг со статусом «Новый», пишет это в историю и уведомляет тимлида проекта; вызывается из Project при создании бага тестировщиком.
     internal Bug(Project project, Tester author, int number, string title, string description,
         string stepsToReproduce, string expectedResult, string actualResult,
         Severity severity, BugPriority priority, Release? foundIn)
@@ -75,8 +76,10 @@ public class Bug
             project.Teamlead is null ? new List<ProjectMembership>() : new List<ProjectMembership> { project.Teamlead });
     }
 
+    // Пустой конструктор для EF Core: нужен, чтобы EF мог создать объект при чтении из базы.
     private Bug() { }
 
+    // Предлагает приоритет по критичности (Blocker → P1, Major → P2, остальное → P3); подсказка тимлиду при планировании бага.
     public static BugPriority SuggestPriority(Severity severity) => severity switch
     {
         Severity.Blocker => BugPriority.P1,
@@ -85,6 +88,7 @@ public class Bug
         _ => BugPriority.P3
     };
 
+    // Предлагает дедлайн по приоритету: P1 — 2 дня, P2 — 7 дней, P3 — 14 дней от сегодняшней даты; подсказка при планировании бага.
     public static DateOnly SuggestDeadline(BugPriority priority, DateOnly today) => priority switch
     {
         BugPriority.P1 => today.AddDays(2),
@@ -93,19 +97,24 @@ public class Bug
         _ => today.AddDays(14)
     };
 
+    // Проверяет, что дедлайн не в прошлом; бизнес-правило при планировании бага.
     public static bool IsDeadlineValid(DateOnly deadline, DateOnly today)
         => deadline >= today;
 
+    // Определяет, просрочен ли баг: дедлайн задан, уже прошёл, а баг не закрыт и не отклонён; нужен для подсветки просроченных багов в списках.
     public bool IsOverdue(DateOnly today)
         => Deadline is not null
            && today > Deadline
            && Status is not (BugStatus.Closed or BugStatus.Rejected);
 
+    // Возвращает человекочитаемый код бага: ключ проекта плюс номер; используется в уведомлениях, истории и списках.
     public string GetCode() => $"{Project.Key}{Number}";
 
+    // Считает, сколько раз проверка завершилась результатом «Не исправлено», то есть сколько раз баг возвращали на доработку.
     public int GetReturnCount()
         => Verifications.Count(v => v.Result == VerificationResult.NotFixed);
 
+    // Добавляет вложение к багу: только активный автор и только пока баг «Новый»; проверяет имя, путь, тип и размер файла.
     public Attachment AddAttachment(Tester by, AttachmentKind kind, string? fileName,
         long sizeBytes, string? storagePath)
     {
@@ -126,6 +135,7 @@ public class Bug
         return attachment;
     }
 
+    // Планирует новый баг: тимлид задаёт приоритет, основание, релиз, дедлайн и при желании ответственного; статус становится «Запланирован», изменения пишутся в историю.
     public void Plan(Teamlead by, BugPriority priority, PriorityBasis basis,
         string? priorityNote, Release release, DateOnly deadline, Developer? assignee)
     {
@@ -196,6 +206,7 @@ public class Bug
         Notify(NotificationKind.BugPlanned, recipients);
     }
 
+    // Назначает ответственного разработчика запланированному багу без исполнителя; нужен тимлиду, если баг планировали без ответственного.
     public void AssignResponsible(Teamlead by, Developer developer)
     {
         if (!IsActiveProjectMember(by))
@@ -220,6 +231,7 @@ public class Bug
         Notify(NotificationKind.ResponsibleAssigned, new List<ProjectMembership> { developer });
     }
 
+    // Отклоняет новый баг от лица тимлида с указанием причины; для дубликата требует исходный баг того же проекта, для причины «Другое» — комментарий.
     public void Reject(Teamlead by, RejectionReason reason, Bug? original, string? comment)
     {
         if (!IsActiveProjectMember(by))
@@ -278,6 +290,7 @@ public class Bug
         Notify(NotificationKind.BugRejected, new List<ProjectMembership> { Author });
     }
 
+    // Переводит запланированный баг в статус «В работе»; сценарий «Взять в работу», если баг свободен или назначен именно этому разработчику.
     public void TakeInWork(Developer by)
     {
         if (!IsActiveProjectMember(by))
@@ -308,6 +321,7 @@ public class Bug
         Notify(NotificationKind.BugTaken, recipients);
     }
 
+    // Передаёт исправление на проверку: ответственный разработчик указывает релиз и ссылки на изменения кода, баг уходит в «На проверке», автор получает уведомление.
     public void SubmitForReview(Developer by, Release fixRelease,
         List<CodeChange> changes, string? comment)
     {
@@ -358,6 +372,7 @@ public class Bug
         Notify(NotificationKind.SentForReview, new List<ProjectMembership> { Author });
     }
 
+    // Фиксирует проверку исправления тестировщиком: «Исправлено» закрывает баг, «Не исправлено» возвращает на доработку с обязательной причиной.
     public void Verify(Tester by, VerificationResult result,
         Release? fixRelease, string? returnReason)
     {
@@ -421,6 +436,7 @@ public class Bug
             Notify(NotificationKind.ReturnedForRework, new List<ProjectMembership> { Assignee });
     }
 
+    // Добавляет комментарий к багу от действующего участника проекта; вызывается также при передаче исправления на проверку.
     public Comment AddComment(ProjectMembership by, string? text)
     {
         if (!IsActiveProjectMember(by))
@@ -431,15 +447,19 @@ public class Bug
         return comment;
     }
 
+    // Проверяет, что участник активен и состоит в том же проекте, что и баг; основа проверок прав во всех операциях.
     private bool IsActiveProjectMember(ProjectMembership member)
         => member.IsActive && BelongsToCurrentProject(member.ProjectId, member.Project);
 
+    // Проверяет, что релиз принадлежит тому же проекту, что и баг; не даёт планировать и исправлять баги в чужих релизах.
     private bool BelongsToProject(Release release)
         => BelongsToCurrentProject(release.ProjectId, release.Project);
 
+    // Проверяет, что другой баг из того же проекта; нужен при отклонении как дубликата, чтобы исходный баг был из этого проекта.
     private bool BelongsToSameProject(Bug other)
         => BelongsToCurrentProject(other.ProjectId, other.Project);
 
+    // Сравнивает проект бага с чужим проектом по Id, а если Id ещё не заданы (объекты не сохранены) — по ссылке; общий помощник проверок принадлежности проекту.
     private bool BelongsToCurrentProject(Guid otherProjectId, Project? otherProject)
     {
         var currentId = ProjectId != Guid.Empty ? ProjectId : Project?.Id ?? Guid.Empty;
@@ -451,14 +471,18 @@ public class Bug
         return Project is not null && ReferenceEquals(otherProject, Project);
     }
 
+    // Проверяет, что это один и тот же участник проекта (по ссылке или по Id); нужен, например, чтобы убедиться, что автор бага — тот, кто действует.
     private static bool IsSameMember(ProjectMembership first, ProjectMembership second)
         => ReferenceEquals(first, second) || (first.Id != Guid.Empty && first.Id == second.Id);
 
+    // Проверяет, назначен ли у бага ответственный разработчик; используется при назначении и при взятии в работу.
     private bool HasAssignee() => AssigneeId is not null || Assignee is not null;
 
+    // Проверяет, что именно этот разработчик назначен ответственным по багу (по Id или по ссылке); нужен для взятия в работу и передачи на проверку.
     private bool IsAssignedTo(Developer developer)
         => (AssigneeId is not null && AssigneeId == developer.Id) || ReferenceEquals(Assignee, developer);
 
+    // Формирует имя участника для истории изменений: имя и фамилия, при их отсутствии — email, без пользователя — Id участника.
     private static string GetActorDisplay(ProjectMembership member)
     {
         if (member.User is null)
@@ -468,11 +492,13 @@ public class Bug
         return string.IsNullOrEmpty(fullName) ? member.User.Email : fullName;
     }
     
+    // Добавляет запись в историю изменений бага: кто, какое поле и как изменил; вызывается при каждой смене статуса и других полей.
     private void Record(ProjectMembership actor, string field, string? oldValue, string? newValue)
     {
         History.Add(new HistoryEntry(Id, actor, field, oldValue, newValue));
     }
     
+    // Рассылает уведомление указанным получателям с текстом по виду события; получатели без привязанного пользователя пропускаются.
     private void Notify(NotificationKind kind, List<ProjectMembership> recipients)
     {
         foreach (var recipient in recipients)
@@ -485,6 +511,7 @@ public class Bug
         }
     }
 
+    // Строит текст уведомления по виду события с кодом бага; для неизвестных событий возвращает общий текст «Изменение в баге».
     private string BuildNotificationText(NotificationKind kind)
     {
         var code = GetCode();

@@ -23,6 +23,7 @@ public class User
     public List<ProjectMembership> Memberships { get; private set; } = new();
     public List<Notification> Notifications { get; private set; } = new();
 
+    // Создаёт пользователя при регистрации: нормализует почту, имя и фамилию и сохраняет хеш пароля.
     public User(string? email, string? name, string? surname, string? password)
     {
         var normalizedName = NormalizePersonName(name, "Укажите имя.", "Имя",
@@ -36,8 +37,10 @@ public class User
         SetPassword(password);
     }
 
+    // Пустой конструктор для EF Core: нужен, чтобы EF мог создать объект при чтении из базы.
     private User() { }
 
+    // Проверяет правила пароля (длина, латиница, цифра, без пробелов) и сохраняет его хеш; вызывается из конструктора при регистрации.
     public void SetPassword(string? password)
     {
         if (string.IsNullOrWhiteSpace(password))
@@ -58,6 +61,7 @@ public class User
         PasswordHash = new PasswordHasher<User>().HashPassword(this, password);
     }
 
+    // Приводит почту к нижнему регистру и проверяет формат; нужен при регистрации и входе, чтобы почта сравнивалась единообразно.
     public static string NormalizeEmail(string? email)
     {
         if (string.IsNullOrWhiteSpace(email))
@@ -70,11 +74,13 @@ public class User
         return normalized;
     }
 
+    // Проверяет формат почты по шаблону и ограничению длины; вспомогательный метод для NormalizeEmail.
     private static bool IsValidFormat(string normalizedEmail)
     {
         return normalizedEmail.Length <= MaxEmailLength && EmailPattern.IsMatch(normalizedEmail);
     }
 
+    // Проверяет имя или фамилию (только буквы, дефис, пробел) и делает каждую часть с заглавной буквы («анна-мария» → «Анна-Мария»).
     private static string NormalizePersonName(string? value, string emptyMessage, string fieldName, string invalidMessage)
     {
         var trimmed = TextRules.Required(value, MaxNameLength, emptyMessage, fieldName);
@@ -102,12 +108,14 @@ public class User
         return new string(chars);
     }
 
+    // Проверяет пароль по сохранённому хешу; нужен при входе в систему.
     public bool CheckPassword(string password)
     {
         var result = new PasswordHasher<User>().VerifyHashedPassword(this, PasswordHash, password);
         return result != PasswordVerificationResult.Failed;
     }
     
+    // Возвращает непрочитанные уведомления из уже загруженных; метод домена по МПП, API считает их запросом в сервисе.
     public List<Notification> GetUnreadNotifications()
     {
         return Notifications.Where(n => !n.IsRead).ToList();

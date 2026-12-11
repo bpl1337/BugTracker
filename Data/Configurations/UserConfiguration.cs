@@ -6,6 +6,7 @@ namespace BugTracker.Data.Configurations;
 
 public class UserConfiguration : IEntityTypeConfiguration<User>
 {
+    // Настраивает таблицу пользователей: уникальный индекс по почте, обязательные поля и каскадное удаление участий и уведомлений; исключает дубли аккаунтов.
     public void Configure(EntityTypeBuilder<User> builder)
     {
         builder.HasKey(u => u.Id);

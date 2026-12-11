@@ -5,6 +5,7 @@ namespace BugTracker.Data;
 
 public class AppDbContext : DbContext
 {
+    // Конструктор контекста: принимает параметры подключения (PostgreSQL) из DI и передаёт их базовому DbContext; без этого контекст не знает, к какой БД идти.
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) {}
 
     public DbSet<User> Users => Set<User>();
@@ -19,6 +20,7 @@ public class AppDbContext : DbContext
     public DbSet<HistoryEntry> HistoryEntries => Set<HistoryEntry>();
     public DbSet<Notification> Notifications => Set<Notification>();
 
+    // Строит модель БД: автоматически подключает все классы конфигураций сущностей из сборки, чтобы не регистрировать каждую вручную.
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

@@ -6,6 +6,7 @@ namespace BugTracker.Data.Configurations;
 
 public class CommentConfiguration : IEntityTypeConfiguration<Comment>
 {
+    // Настраивает таблицу комментариев: ключ, обязательный текст до 4000 символов и дата, автор без каскадного удаления, чтобы удаление пользователя не стирало комментарии.
     public void Configure(EntityTypeBuilder<Comment> builder)
     {
         builder.HasKey(c => c.Id);

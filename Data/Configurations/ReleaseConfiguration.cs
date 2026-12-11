@@ -6,6 +6,7 @@ namespace BugTracker.Data.Configurations;
 
 public class ReleaseConfiguration : IEntityTypeConfiguration<Release>
 {
+    // Настраивает таблицу релизов: ключ, обязательные версия (до 50) и признак выпуска, уникальный индекс (ProjectId, Version), чтобы версии в проекте не повторялись.
     public void Configure(EntityTypeBuilder<Release> builder)
     {
         builder.HasKey(r => r.Id);

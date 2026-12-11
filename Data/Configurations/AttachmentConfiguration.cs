@@ -6,6 +6,7 @@ namespace BugTracker.Data.Configurations;
 
 public class AttachmentConfiguration : IEntityTypeConfiguration<Attachment>
 {
+    // Настраивает таблицу вложений: ключ, обязательные имя файла (до 255) и путь хранения (до 1000), размер, тип вложения хранится строкой; нужно для корректной схемы БД.
     public void Configure(EntityTypeBuilder<Attachment> builder)
     {
         builder.HasKey(a => a.Id);

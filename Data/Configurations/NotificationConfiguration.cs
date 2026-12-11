@@ -6,6 +6,7 @@ namespace BugTracker.Data.Configurations;
 
 public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
 {
+    // Настраивает уведомления: ключ, текст до 500 символов, тип строкой, каскадное удаление при удалении бага и индекс (UserId, IsRead) для быстрой выборки непрочитанных.
     public void Configure(EntityTypeBuilder<Notification> builder)
     {
         builder.HasKey(n => n.Id);

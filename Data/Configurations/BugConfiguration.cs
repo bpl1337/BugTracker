@@ -6,6 +6,7 @@ namespace BugTracker.Data.Configurations;
 
 public class BugConfiguration : IEntityTypeConfiguration<Bug>
 {
+    // Настраивает таблицу багов: уникальный индекс (ProjectId, Number), enum-ы строками, связи без каскада к людям и релизам, каскадное удаление комментариев и истории.
     public void Configure(EntityTypeBuilder<Bug> builder)
     {
         builder.HasKey(b => b.Id);

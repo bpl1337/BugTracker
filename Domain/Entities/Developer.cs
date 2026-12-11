@@ -4,6 +4,7 @@ namespace BugTracker.Domain.Entities;
 
 public class Developer : ProjectMembership
 {
+    // Возвращает действия разработчика над багом: взять в работу, передать на проверку (только свой баг), комментировать; для неактивных и чужих проектов пусто.
     public override List<BugAction> GetAllowedActions(Bug bug)
     {
         var actions = new List<BugAction>();

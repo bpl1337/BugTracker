@@ -38,11 +38,6 @@
 
 ## 💡 О проекте
 
-БагТрек сделан в рамках дисциплины **«Основы прямого проектирования»**.
-Код строился максимально близко к диаграммам: МПП,
-диаграммам последовательностей **SD‑01…SD‑06** и сценариям **C1–C9**.
-Там, где реализация отошла от диаграмм, подготовлены пары «до — после».
-
 Бизнес-правила живут в доменных сущностях: статус бага нельзя
 поменять «в обход», только через методы `Plan`, `Reject`, `TakeInWork`,
 `SubmitForReview`, `Verify`, которые сами проверяют роль, статус и данные.
@@ -162,30 +157,6 @@ flowchart LR
 
 ---
 
-## 📂 Структура репозитория
-
-```text
-BugTracker/
-├── Auth/                 claims пользователя (ToPrincipal, GetUserId)
-├── Controllers/          Account, Projects, Members, Releases, Bugs, Notifications, Reference
-├── Dtos/                 запросы и ответы API
-├── Domain/
-│   ├── Entities/         User, Project, Bug, Release, Comment, Attachment, CodeChange…
-│   ├── Enums/            BugStatus, Severity, BugPriority, RejectionReason…
-│   ├── Exceptions/       DomainException, ForbiddenException, NotFoundException
-│   └── Validation/       правила ввода текста
-├── ErrorHandling/        DomainExceptionHandler → ProblemDetails
-├── Services/             BugTrackerService, AttachmentStorage
-├── Data/                 AppDbContext, конфигурации, миграции
-├── frontend/             страницы сайта (pages/, js/, css/)
-├── deploy/               deploy.sh, backup.sh, seed-demo.sql
-├── Dockerfile
-├── docker-compose.yml    postgres + app + caddy
-└── Caddyfile
-```
-
----
-
 ## 🚀 Запуск локально
 
 **Нужно:** .NET 10 SDK и PostgreSQL (или Docker).
@@ -241,21 +212,6 @@ SITE_ADDRESS=bug-tracker.duckdns.org
 ```bash
 bash deploy/backup.sh
 ```
-
-**Демо-данные** (проекты Shop и Админка, участники, релизы, баги в разных статусах):
-
-```bash
-docker compose exec -T postgres psql -U bugtracker -d bugtracker < deploy/seed-demo.sql
-```
-
-| Том | Что хранит |
-|---|---|
-| `pgdata` | база PostgreSQL |
-| `files` | вложения к багам |
-| `keys` | ключи Data Protection (чтобы cookie не слетали после перезапуска) |
-| `caddy_data` | TLS-сертификаты |
-
----
 
 ## 📡 API
 

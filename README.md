@@ -282,7 +282,7 @@ bash deploy/backup.sh
 </details>
 
 Полное описание запросов и ответов — в **[Swagger](https://bug-tracker.duckdns.org/swagger)**.
-Ссылка на - **[Swagger](https://miro.com/app/board/uXjVEcvCIYE=/?share_link_id=457325837543)**.
+Ссылка на - **[Miro](https://miro.com/app/board/uXjVEcvCIYE=/?share_link_id=457325837543)**.
 
 <div align="center">
 

@@ -15,7 +15,6 @@ public class Release
     public Guid ProjectId { get; private set; }
     public Project Project { get; private set; } = null!;
 
-    // Создаёт релиз проекта с версией и плановой датой; вызывается из Project.AddRelease после проверок.
     internal Release(Project project, string version, DateOnly? dueDate)
     {
         Project = project;
@@ -24,10 +23,8 @@ public class Release
         DueDate = dueDate;
     }
 
-    // Пустой конструктор для EF Core: нужен, чтобы EF мог создать объект при чтении из базы.
     private Release() { }
 
-    // Меняет версию и дату релиза; только тимлид, версия уникальна в проекте, у невыпущенного релиза дата не в прошлом.
     public void Update(Teamlead by, string? version, DateOnly? dueDate)
     {
         EnsureActiveTeamlead(by);
@@ -43,7 +40,6 @@ public class Release
         DueDate = dueDate;
     }
 
-    // Отмечает релиз выпущенным; только тимлид проекта, повторный выпуск запрещён.
     public void MarkReleased(Teamlead by)
     {
         EnsureActiveTeamlead(by);
@@ -53,7 +49,6 @@ public class Release
         IsReleased = true;
     }
 
-    // Проверяет и обрезает версию релиза: обязательна и в формате 1.0 или 1.0.1; используется при создании и изменении релиза.
     internal static string NormalizeVersion(string? version)
     {
         var trimmed = TextRules.Required(version, 50, "Укажите версию релиза.", "Версия релиза");
@@ -63,7 +58,6 @@ public class Release
         return trimmed;
     }
 
-    // Проверяет, что действие выполняет действующий тимлид этого проекта, иначе бросает ForbiddenException (403).
     private void EnsureActiveTeamlead(Teamlead by)
     {
         if (!by.IsActive || by.ProjectId != ProjectId)

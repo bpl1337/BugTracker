@@ -6,7 +6,6 @@ namespace BugTracker.Auth;
 
 public static class UserClaims
 {
-    // Строит ClaimsPrincipal с идентификатором пользователя; нужен, чтобы записать пользователя в cookie при входе.
     public static ClaimsPrincipal ToPrincipal(this User user)
     {
         var identity = new ClaimsIdentity(
@@ -16,7 +15,6 @@ public static class UserClaims
         return new ClaimsPrincipal(identity);
     }
 
-    // Достаёт Guid пользователя из claims текущего запроса; нужен контроллерам, чтобы знать, кто делает запрос.
     public static Guid GetUserId(this ClaimsPrincipal principal)
     {
         var value = principal.FindFirstValue(ClaimTypes.NameIdentifier);

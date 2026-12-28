@@ -19,13 +19,11 @@ public class BugsController : ControllerBase
 
     private readonly BugTrackerService _service;
 
-    // Получает сервис через DI, чтобы методы контроллера могли работать с данными.
     public BugsController(BugTrackerService service)
     {
         _service = service;
     }
 
-    // GET /api/projects/{key}/bugs: отдаёт список багов проекта с фильтром и поиском; нужен для страницы списка багов.
     [HttpGet]
     public async Task<ActionResult<List<BugListItemResponse>>> GetAll(
         string key, [FromQuery] BugFilter filter = BugFilter.All, [FromQuery] string? query = null)
@@ -35,7 +33,6 @@ public class BugsController : ControllerBase
         return Ok(bugs.Select(b => BugListItemResponse.From(b, today)).ToList());
     }
 
-    // GET /api/projects/{key}/bugs/similar: ищет баги с похожим названием; нужен, чтобы при создании бага предупредить о возможном дубликате.
     [HttpGet("similar")]
     public async Task<ActionResult<List<BugListItemResponse>>> GetSimilar(string key, [FromQuery] string? title)
     {
@@ -44,7 +41,6 @@ public class BugsController : ControllerBase
         return Ok(bugs.Select(b => BugListItemResponse.From(b, today)).ToList());
     }
 
-    // GET /api/projects/{key}/bugs/{code}: отдаёт карточку бага с учётом роли пользователя; нужен для страницы бага.
     [HttpGet("{code}")]
     public async Task<ActionResult<BugDetailsResponse>> Get(string key, string code)
     {
@@ -52,7 +48,6 @@ public class BugsController : ControllerBase
         return Ok(BugDetailsResponse.From(bug, viewer, _service.GetToday()));
     }
 
-    // POST /api/projects/{key}/bugs: создаёт баг и возвращает его карточку; нужен для формы создания бага.
     [HttpPost]
     public async Task<ActionResult<BugDetailsResponse>> Create(string key, CreateBugRequest request)
     {
@@ -66,7 +61,6 @@ public class BugsController : ControllerBase
             BugDetailsResponse.From(bug, viewer, _service.GetToday()));
     }
 
-    // POST /api/projects/{key}/bugs/{code}/comments: добавляет комментарий к багу; нужен для обсуждения в карточке бага.
     [HttpPost("{code}/comments")]
     public async Task<ActionResult<CommentResponse>> AddComment(string key, string code, AddCommentRequest request)
     {
@@ -74,7 +68,6 @@ public class BugsController : ControllerBase
         return Ok(CommentResponse.From(comment));
     }
 
-    // POST /api/projects/{key}/bugs/{code}/attachments: загружает файл-вложение (с ограничением размера); нужен для прикрепления скриншотов и логов.
     [HttpPost("{code}/attachments")]
     [RequestSizeLimit(Attachment.MaxSizeBytes + 1048576)]
     public async Task<ActionResult<AttachmentResponse>> UploadAttachment(
@@ -88,7 +81,6 @@ public class BugsController : ControllerBase
             AttachmentResponse.From(attachment));
     }
 
-    // POST /api/projects/{key}/bugs/{code}/plan: тимлид планирует баг (приоритет, релиз, срок, исполнитель); нужен для кнопки «Запланировать».
     [HttpPost("{code}/plan")]
     public async Task<IActionResult> Plan(string key, string code, PlanBugRequest request)
     {
@@ -97,7 +89,6 @@ public class BugsController : ControllerBase
         return NoContent();
     }
 
-    // POST /api/projects/{key}/bugs/{code}/reject: тимлид отклоняет баг с причиной или как дубликат; нужен для кнопки «Отклонить».
     [HttpPost("{code}/reject")]
     public async Task<IActionResult> Reject(string key, string code, RejectBugRequest request)
     {
@@ -105,7 +96,6 @@ public class BugsController : ControllerBase
         return NoContent();
     }
 
-    // POST /api/projects/{key}/bugs/{code}/assign: тимлид назначает ответственного разработчика; нужен для смены исполнителя.
     [HttpPost("{code}/assign")]
     public async Task<IActionResult> Assign(string key, string code, AssignBugRequest request)
     {
@@ -113,7 +103,6 @@ public class BugsController : ControllerBase
         return NoContent();
     }
 
-    // POST /api/projects/{key}/bugs/{code}/take: разработчик берёт баг в работу; нужен для кнопки «Взять в работу».
     [HttpPost("{code}/take")]
     public async Task<IActionResult> Take(string key, string code)
     {
@@ -121,7 +110,6 @@ public class BugsController : ControllerBase
         return NoContent();
     }
 
-    // POST /api/projects/{key}/bugs/{code}/submit: разработчик передаёт исправление на проверку со ссылками и релизом; нужен для кнопки «Передать на проверку».
     [HttpPost("{code}/submit")]
     public async Task<IActionResult> Submit(string key, string code, SubmitFixRequest request)
     {
@@ -129,7 +117,6 @@ public class BugsController : ControllerBase
         return NoContent();
     }
 
-    // POST /api/projects/{key}/bugs/{code}/verify: тестировщик подтверждает или отклоняет исправление; нужен для кнопок проверки.
     [HttpPost("{code}/verify")]
     public async Task<IActionResult> Verify(string key, string code, VerifyFixRequest request)
     {
@@ -137,7 +124,6 @@ public class BugsController : ControllerBase
         return NoContent();
     }
 
-    // GET /api/projects/{key}/bugs/{code}/attachments/{id}: отдаёт файл вложения с нужным типом содержимого; нужен для скачивания и просмотра вложений.
     [HttpGet("{code}/attachments/{id:guid}")]
     public async Task<IActionResult> DownloadAttachment(string key, string code, Guid id)
     {

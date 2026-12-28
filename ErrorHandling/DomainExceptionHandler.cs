@@ -8,13 +8,11 @@ public class DomainExceptionHandler : IExceptionHandler
 {
     private readonly IProblemDetailsService _problemDetailsService;
 
-    // Получает сервис ProblemDetails через DI, чтобы формировать ответ с ошибкой.
     public DomainExceptionHandler(IProblemDetailsService problemDetailsService)
     {
         _problemDetailsService = problemDetailsService;
     }
 
-    // Превращает доменное исключение в ответ ProblemDetails с нужным кодом; нужен, чтобы фронтенд получал понятное сообщение об ошибке.
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         if (exception is not DomainException domainException)
@@ -35,7 +33,6 @@ public class DomainExceptionHandler : IExceptionHandler
         });
     }
 
-    // Выбирает HTTP-статус по типу доменной ошибки: 403, 404 или 400; нужен для единообразных кодов ответа.
     private static int GetStatusCode(DomainException exception)
     {
         return exception switch

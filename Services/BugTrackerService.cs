@@ -22,14 +22,12 @@ public class BugTrackerService
     private readonly AppDbContext _db;
     private readonly AttachmentStorage _storage;
 
-    // Получает контекст базы данных и хранилище файлов через внедрение зависимостей.
     public BugTrackerService(AppDbContext db, AttachmentStorage storage)
     {
         _db = db;
         _storage = storage;
     }
 
-    // Регистрирует нового пользователя: проверяет, что почта свободна, и сохраняет его; вызывается из AccountController при регистрации.
     public async Task<User> RegisterUserAsync(string? name, string? surname, string? email, string? password)
     {
         var user = new User(email, name, surname, password);
@@ -44,7 +42,6 @@ public class BugTrackerService
         return user;
     }
 
-    // Проверяет почту и пароль при входе и возвращает пользователя; при любой ошибке даёт одно общее сообщение, чтобы не раскрывать, какая часть неверна.
     public async Task<User> AuthenticateAsync(string? email, string? password)
     {
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
@@ -62,20 +59,17 @@ public class BugTrackerService
         return user;
     }
 
-    // Находит пользователя по Id без отслеживания; AccountController использует это, чтобы получить данные текущего пользователя.
     public Task<User?> FindUserAsync(Guid userId)
     {
         return _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
     }
 
-    // Проверяет, занят ли ключ проекта (после нормализации); нужен для проверки ключа при создании проекта, так как ключ должен быть уникальным.
     public Task<bool> IsKeyTakenAsync(string? key)
     {
         var normalizedKey = Project.NormalizeKey(key);
         return _db.Projects.AnyAsync(p => p.Key == normalizedKey);
     }
 
-    // Возвращает проекты, где пользователь является действующим участником, по названию; для списка проектов в ProjectsController.
     public Task<List<Project>> GetProjectsAsync(Guid userId)
     {
         return _db.Projects
@@ -86,7 +80,6 @@ public class BugTrackerService
             .ToListAsync();
     }
 
-    // Возвращает проект по ключу вместе с ролью текущего пользователя; 404, если проекта нет, и 403, если пользователь не его участник.
     public async Task<Project> GetProjectAsync(Guid userId, string key)
     {
         var normalizedKey = Project.NormalizeKey(key);
@@ -103,7 +96,6 @@ public class BugTrackerService
         return project;
     }
 
-    // Создаёт проект, где автор становится тимлидом; ключ должен быть свободен; вызывается из ProjectsController при создании проекта.
     public async Task<Project> CreateProjectAsync(
         Guid creatorId, string? name, string? key, string? repositoryUrl, string? description)
     {
@@ -120,7 +112,6 @@ public class BugTrackerService
         return project;
     }
 
-    // Возвращает действующих участников проекта (сначала тимлид, потом по имени) для MembersController; доступно только участникам проекта.
     public async Task<List<ProjectMembership>> GetMembersAsync(Guid userId, string key)
     {
         var normalizedKey = Project.NormalizeKey(key);
@@ -142,7 +133,6 @@ public class BugTrackerService
             .ToList();
     }
 
-    // Добавляет в проект разработчика или тестировщика по почте; делать это может только тимлид, повторное добавление участника запрещено.
     public async Task<ProjectMembership> AddMemberAsync(Guid userId, string key, string? email, string? role)
     {
         var (project, teamlead) = await LoadForTeamleadAsync(userId, key);
@@ -162,7 +152,6 @@ public class BugTrackerService
         return membership;
     }
 
-    // Меняет роль участника на разработчика или тестировщика; только для тимлида, старая роль деактивируется до сохранения новой.
     public async Task ChangeMemberRoleAsync(Guid userId, string key, Guid memberUserId, string? role)
     {
         var (project, teamlead) = await LoadForTeamleadAsync(userId, key);
@@ -185,7 +174,6 @@ public class BugTrackerService
         await SaveDeactivationsFirstAsync();
     }
 
-    // Исключает участника из проекта (деактивирует его членство); только для тимлида, вызывается из MembersController.
     public async Task RemoveMemberAsync(Guid userId, string key, Guid memberUserId)
     {
         var (project, teamlead) = await LoadForTeamleadAsync(userId, key);
@@ -197,7 +185,6 @@ public class BugTrackerService
         await _db.SaveChangesAsync();
     }
 
-    // Возвращает релизы проекта по сроку и номеру версии для ReleasesController; доступно только участникам проекта.
     public async Task<List<Release>> GetReleasesAsync(Guid userId, string key)
     {
         var normalizedKey = Project.NormalizeKey(key);
@@ -218,7 +205,6 @@ public class BugTrackerService
             .ToList();
     }
 
-    // Добавляет в проект новый релиз с версией и необязательным сроком; только для тимлида, версия в проекте должна быть уникальной.
     public async Task<Release> AddReleaseAsync(Guid userId, string key, string? version, DateOnly? dueDate)
     {
         var (project, teamlead) = await LoadForTeamleadAsync(userId, key, withReleases: true);
@@ -229,7 +215,6 @@ public class BugTrackerService
         return release;
     }
 
-    // Помечает релиз выпущенным по номеру версии; только для тимлида, если релиза нет, будет 404.
     public async Task MarkReleasedAsync(Guid userId, string key, string version)
     {
         var (project, teamlead) = await LoadForTeamleadAsync(userId, key, withReleases: true);
@@ -242,24 +227,20 @@ public class BugTrackerService
         await _db.SaveChangesAsync();
     }
 
-    // Возвращает текущую дату из AppClock; контроллеры используют её, например для проверки сроков, не обращаясь к системным часам напрямую.
     public DateOnly GetToday() => AppClock.Today;
 
-    // Возвращает список багов проекта для текущего участника с учётом фильтра и поискового запроса; используется в BugsController.
     public async Task<List<Bug>> GetBugsAsync(Guid userId, string key, BugFilter filter, string? query)
     {
         var (project, viewer) = await LoadProjectWithBugsAsync(userId, key);
         return project.GetBugs(viewer, filter, query);
     }
 
-    // Ищет в проекте баги с похожим названием, чтобы при заведении нового бага предупредить о возможном дубле.
     public async Task<List<Bug>> FindSimilarBugsAsync(Guid userId, string key, string title)
     {
         var (project, _) = await LoadProjectWithBugsAsync(userId, key);
         return project.FindSimilar(title);
     }
 
-    // Загружает баг по коду (ключ проекта и номер, например B12) со всей историей, комментариями и вложениями и ролью просматривающего; для карточки бага.
     public async Task<(Bug Bug, ProjectMembership Viewer)> GetBugAsync(Guid userId, string key, string code)
     {
         var project = await GetProjectAsync(userId, key);
@@ -287,7 +268,6 @@ public class BugTrackerService
         return (bug, viewer);
     }
 
-    // Создаёт баг от имени тестировщика проекта (другим ролям запрещено) и сохраняет его; при конфликте номера повторяет попытку до трёх раз.
     public async Task<Bug> CreateBugAsync(Guid userId, string key, string? title, string? description,
         List<string>? steps, string? expectedResult, string? actualResult,
         Severity severity, BugPriority priority, string? foundInVersion)
@@ -331,7 +311,6 @@ public class BugTrackerService
         }
     }
 
-    // Добавляет комментарий к багу от имени участника проекта и сохраняет его; вызывается из BugsController.
     public async Task<Comment> AddCommentAsync(Guid userId, string key, string code, string? text)
     {
         var (_, bug, author) = await LoadBugForChangeAsync(userId, key, code);
@@ -341,7 +320,6 @@ public class BugTrackerService
         return comment;
     }
 
-    // Прикрепляет файл к багу: только автор-тестировщик; сначала пишет файл на диск, а при ошибке сохранения в базе удаляет его.
     public async Task<Attachment> AddAttachmentAsync(Guid userId, string key, string code,
         AttachmentKind kind, string fileName, long sizeBytes, Stream content)
     {
@@ -367,7 +345,6 @@ public class BugTrackerService
         return attachment;
     }
 
-    // Находит вложение конкретного бага проекта и открывает его файл для скачивания; доступно только участникам проекта.
     public async Task<(Attachment Attachment, Stream Content)> OpenAttachmentAsync(
         Guid userId, string key, string code, Guid attachmentId)
     {
@@ -383,7 +360,6 @@ public class BugTrackerService
         return (attachment, _storage.Open(attachment.StoragePath));
     }
 
-    // Планирует баг: приоритет, основание, релиз, срок и необязательный ответственный-разработчик; это право только тимлида.
     public async Task PlanBugAsync(Guid userId, string key, string code, BugPriority priority,
         PriorityBasis basis, string? note, string? release, DateOnly deadline, Guid? assigneeUserId)
     {
@@ -398,7 +374,6 @@ public class BugTrackerService
         await _db.SaveChangesAsync();
     }
 
-    // Отклоняет баг с причиной, при дубле указывает исходный баг по коду; делать это может только тимлид проекта.
     public async Task RejectBugAsync(Guid userId, string key, string code, RejectionReason reason,
         string? duplicateOfCode, string? comment)
     {
@@ -419,7 +394,6 @@ public class BugTrackerService
         await _db.SaveChangesAsync();
     }
 
-    // Назначает ответственным за баг разработчика проекта; доступно только тимлиду.
     public async Task AssignBugAsync(Guid userId, string key, string code, Guid developerUserId)
     {
         var (project, bug, membership) = await LoadBugForChangeAsync(userId, key, code);
@@ -431,7 +405,6 @@ public class BugTrackerService
         await _db.SaveChangesAsync();
     }
 
-    // Берёт баг в работу от имени разработчика проекта; другим ролям нельзя.
     public async Task TakeBugAsync(Guid userId, string key, string code)
     {
         var (_, bug, membership) = await LoadBugForChangeAsync(userId, key, code);
@@ -443,7 +416,6 @@ public class BugTrackerService
         await _db.SaveChangesAsync();
     }
 
-    // Передаёт исправление бага на проверку: релиз и ссылки на изменения кода (уже известные ссылки используются повторно); только разработчик.
     public async Task SubmitFixAsync(Guid userId, string key, string code,
         string? release, List<string>? links, string? comment)
     {
@@ -471,7 +443,6 @@ public class BugTrackerService
         await _db.SaveChangesAsync();
     }
 
-    // Проверяет исправление бага с результатом и релизом, в котором проверяли; только тестировщик, правила смены статуса задаёт сущность Bug.
     public async Task VerifyFixAsync(Guid userId, string key, string code,
         VerificationResult result, string? release, string? reason)
     {
@@ -484,7 +455,6 @@ public class BugTrackerService
         await _db.SaveChangesAsync();
     }
 
-    // Возвращает уведомления пользователя, сначала непрочитанные; если нужны и прочитанные, добавляет их так, чтобы всего было не больше 100.
     public async Task<List<Notification>> GetNotificationsAsync(Guid userId, bool unreadOnly)
     {
         var visible = VisibleNotifications(userId);
@@ -506,13 +476,11 @@ public class BugTrackerService
         return unread.Concat(read).OrderByDescending(n => n.CreatedAt).ToList();
     }
 
-    // Считает непрочитанные уведомления пользователя для счётчика в интерфейсе.
     public Task<int> CountUnreadNotificationsAsync(Guid userId)
     {
         return VisibleNotifications(userId).CountAsync(n => !n.IsRead);
     }
 
-    // Помечает одно уведомление пользователя прочитанным; чужое или недоступное уведомление даёт 404.
     public async Task MarkNotificationReadAsync(Guid userId, Guid notificationId)
     {
         var notification = await VisibleNotifications(userId, tracking: true)
@@ -523,7 +491,6 @@ public class BugTrackerService
         await _db.SaveChangesAsync();
     }
 
-    // Помечает прочитанными все непрочитанные уведомления пользователя.
     public async Task MarkAllNotificationsReadAsync(Guid userId)
     {
         var unread = await _db.Notifications
@@ -536,7 +503,6 @@ public class BugTrackerService
         await _db.SaveChangesAsync();
     }
 
-    // Строит запрос уведомлений пользователя только по тем проектам, где он ещё действующий участник; tracking включает отслеживание для изменения.
     private IQueryable<Notification> VisibleNotifications(Guid userId, bool tracking = false)
     {
         IQueryable<Notification> query = _db.Notifications;
@@ -550,7 +516,6 @@ public class BugTrackerService
                 && n.Bug.Project.Memberships.Any(m => m.UserId == userId && m.IsActive));
     }
 
-    // Загружает проект, участие пользователя и отслеживаемый баг для изменения; общая проверка доступа и существования для всех действий над багом.
     private async Task<(Project Project, Bug Bug, ProjectMembership Membership)> LoadBugForChangeAsync(
         Guid userId, string key, string code)
     {
@@ -574,7 +539,6 @@ public class BugTrackerService
         return (project, bug, membership);
     }
 
-    // Загружает баг проекта по номеру с автором, исполнителем, релизами и изменениями кода в режиме отслеживания, чтобы его можно было изменить.
     private Task<Bug?> LoadTrackedBugAsync(Project project, int number)
     {
         return _db.Bugs
@@ -587,7 +551,6 @@ public class BugTrackerService
             .FirstOrDefaultAsync(b => b.ProjectId == project.Id && b.Number == number);
     }
 
-    // Загружает проект со всеми багами для чтения (список, поиск похожих) и проверяет, что пользователь является его участником.
     private async Task<(Project Project, ProjectMembership Viewer)> LoadProjectWithBugsAsync(Guid userId, string key)
     {
         var normalizedKey = Project.NormalizeKey(key);
@@ -610,7 +573,6 @@ public class BugTrackerService
         return (project, viewer);
     }
 
-    // Ищет релиз проекта по номеру версии; пустая версия даёт null, а несуществующая вызывает ошибку.
     private static Release? FindRelease(Project project, string? version)
     {
         if (string.IsNullOrWhiteSpace(version))
@@ -621,7 +583,6 @@ public class BugTrackerService
             ?? throw new DomainException($"Релиз {trimmed} не найден в проекте.");
     }
 
-    // Возвращает релиз проекта по версии, когда релиз обязателен; если версия не указана, выбрасывает ошибку «Укажите релиз».
     private static Release RequireRelease(Project project, string? version)
     {
         if (string.IsNullOrWhiteSpace(version))
@@ -630,14 +591,12 @@ public class BugTrackerService
         return FindRelease(project, version)!;
     }
 
-    // Находит в проекте действующего разработчика по Id пользователя; нужен, чтобы ответственным назначали только разработчика этого проекта.
     private static Developer FindDeveloper(Project project, Guid userId)
     {
         return project.Memberships.OfType<Developer>().FirstOrDefault(m => m.UserId == userId)
             ?? throw new DomainException("Ответственным можно назначить только действующего разработчика этого проекта.");
     }
 
-    // Разбирает код бага вида B12 (ключ проекта и номер) в номер, проверяя префикс ключа проекта; при неверном коде отвечает как «Баг не найден».
     private static int ParseBugNumber(string code, string projectKey)
     {
         var trimmed = code.Trim();
@@ -649,7 +608,6 @@ public class BugTrackerService
         return number;
     }
 
-    // Загружает проект и проверяет, что пользователь его тимлид; общий шаг для действий с участниками и релизами, доступных только тимлиду.
     private async Task<(Project Project, Teamlead Teamlead)> LoadForTeamleadAsync(
         Guid userId, string key, bool withReleases = false)
     {
@@ -672,7 +630,6 @@ public class BugTrackerService
         return (project, teamlead);
     }
 
-    // Сохраняет изменения в два шага: сначала деактивацию старой роли, затем активацию новой, в одной транзакции, чтобы не нарушить уникальность членства.
     private async Task SaveDeactivationsFirstAsync()
     {
         var activated = _db.ChangeTracker.Entries<ProjectMembership>()
@@ -693,7 +650,6 @@ public class BugTrackerService
         await transaction.CommitAsync();
     }
 
-    // Сохраняет изменения и превращает нарушение уникальности в PostgreSQL в DomainException с понятным сообщением (почта, ключ, участник, релиз заняты).
     private async Task SaveUniqueAsync(string uniqueViolationMessage)
     {
         try

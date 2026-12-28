@@ -13,7 +13,6 @@ public abstract class ProjectMembership
     public Guid ProjectId { get; private set; }
     public Project Project { get; private set; } = null!;
 
-    // Привязывает участника к пользователю и проекту и делает активным; вызывается при добавлении в проект и при создании проекта.
     internal void Join(User user, Project project)
     {
         User = user;
@@ -23,13 +22,11 @@ public abstract class ProjectMembership
         IsActive = true;
     }
 
-    // Возвращает ранее деактивированного участника в проект, сохраняя его историю; нужен при повторном добавлении.
     internal void Activate()
     {
         IsActive = true;
     }
 
-    // Деактивирует участника проекта; доступно только действующему тимлиду этого проекта, самого тимлида деактивировать нельзя.
     public void Deactivate(Teamlead by)
     {
         if (!by.IsActive || by.ProjectId != ProjectId)
@@ -42,6 +39,5 @@ public abstract class ProjectMembership
         IsActive = false;
     }
 
-    // Возвращает список действий над багом, доступных участнику по его роли; каждая роль реализует свои правила.
     public abstract List<BugAction> GetAllowedActions(Bug bug);
 }
